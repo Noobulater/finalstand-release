@@ -2,7 +2,7 @@
 :root {
   color-scheme: dark;
 
-  --bg: #0d0d0d;
+  --bg: #17100f; /* the story terminal's --console */
   --surface: #151515;
   --raised: #212121;
   --line: #2d2d2d;
@@ -57,6 +57,16 @@ a:hover {
   margin: 0 auto;
   padding: 24px 24px 48px;
   overflow-wrap: break-word;
+}
+
+/* The terminal's vignette, behind the text. Fixed, so it frames the window while the page scrolls. */
+.main-content::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  box-shadow: inset 0 0 220px 30px #000, inset 0 6px 14px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
 }
 
 /* Each page sets its own background-image. */
