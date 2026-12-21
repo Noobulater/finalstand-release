@@ -1,0 +1,129 @@
+/* Shared look for the news feed. The colours match the launcher (final-stand-launcher/src/App.css). */
+:root {
+  color-scheme: dark;
+
+  --bg: #0d0d0d;
+  --surface: #151515;
+  --raised: #212121;
+  --line: #2d2d2d;
+  --line-strong: #444;
+
+  --text: #f0f0f0;
+  --text-soft: #bababa;
+  --text-muted: #939393;
+
+  --crimson: #b4262a;
+  --crimson-hover: #c93338;
+  --red-text: #ec6a6d; /* red that stays readable as text on the dark surfaces */
+
+  --radius: 6px;
+  --ease: 0.16s ease;
+  --font: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, Helvetica, Arial, sans-serif;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text-soft);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--red-text);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--red-text);
+  outline-offset: 2px;
+}
+
+/* Articles */
+.main-content {
+  box-sizing: border-box;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 24px 48px;
+  overflow-wrap: break-word;
+}
+
+/* Each page sets its own background-image. */
+.banner {
+  height: 170px;
+  margin-bottom: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface) center / cover no-repeat;
+}
+
+.banner.tall {
+  height: 320px;
+  background-color: #010101;
+  background-size: contain;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--text);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  margin: 0 0 20px;
+  font-size: 28px;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  margin: 36px 0 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 20px;
+}
+
+h3,
+h4 {
+  margin: 28px 0 8px;
+  color: var(--red-text);
+  font-size: 16px;
+}
+
+h4 {
+  font-size: 15px;
+}
+
+p {
+  margin: 0 0 14px;
+}
+
+strong {
+  color: var(--text);
+}
+
+ul {
+  margin: 0 0 20px;
+  padding-left: 20px;
+}
+
+li {
+  margin-bottom: 6px;
+}
+
+li::marker {
+  color: var(--crimson-hover);
+}
