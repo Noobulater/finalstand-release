@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dawn of War Terminal UI</title>
+  <link rel="stylesheet" href="news.css" />
+  <style>
+    :root {
+      --glide: cubic-bezier(0.22, 1, 0.36, 1);
+      --glow: rgba(236, 106, 109, 0.45);
+      --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+    }
+
+    html,
+    body {
+      height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      background: #030303;
+      color: var(--red-text);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    /* Map above, terminal below. The terminal's row grows from nothing when the intro ends. */
+    .screen {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) 0px;
+      height: 100%;
+      transition: grid-template-rows 1.4s var(--glide);
+    }
+
+    .online .screen {
+      grid-template-rows: minmax(0, 1fr) clamp(150px, 32vh, 230px);
+    }
+
+    /* Map */
+    .map {
+      position: relative;
+      container-type: size;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 2.4s ease;
+    }
+
+    .online .map {
+      opacity: 1;
+    }
+
+    /* Keeps the picture's shape, so the stars stay in place at any window size. */
+    .sector {
+      --storm: 0;
+      position: relative;
+      width: min(100cqw, 178cqh);
+      aspect-ratio: 178 / 100;
+      transform: scale(1.18);
+      transition: transform 5s var(--glide);
+    }
+
+    .online .sector {
+      transform: scale(1);
+    }
+
+    .drift {
+      position: absolute;
+      inset: 0;
+      transition: transform 0.9s var(--glide);
+    }
+
+    .nebula {
+      position: absolute;
+      inset: 0;
+      background: url("starmap_bg.webp") center / cover;
+      -webkit-mask: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+      mask: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+      animation: breathe 26s ease-in-out infinite alternate;
+    }
+
+    /* The warp storm gathering over Cyrene. The script raises --storm as the story goes on. */
+    .storm {
+      position: absolute;
+      left: 64.8%;
+      top: 36.4%;
+      width: 34%;
+      aspect-ratio: 1;
+      translate: -50% -50%;
+      scale: calc(0.5 + var(--storm) * 0.7);
+      opacity: calc(var(--storm) * 0.75);
+      mix-blend-mode: screen;
+      transition: opacity 3s ease, scale 6s var(--glide);
+    }
+
+    .storm::before,
+    .storm::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, transparent, rgba(180, 38, 42, 0.8), transparent 35%, rgba(116, 40, 150, 0.6) 60%, transparent 85%);
+      -webkit-mask: radial-gradient(closest-side, transparent 8%, #000 35%, transparent);
+      mask: radial-gradient(closest-side, transparent 8%, #000 35%, transparent);
+      filter: blur(7px);
+      animation: spin 24s linear infinite;
+    }
+
+    .storm::after {
+      inset: 16%;
+      animation: spin 15s linear infinite reverse;
+    }
+
+    .routes {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .routes path {
+      fill: none;
+      stroke: var(--red-text);
+      stroke-width: 0.35;
+      stroke-linecap: round;
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      opacity: 0;
+      filter: drop-shadow(0 0 1px var(--crimson-hover));
+      transition: stroke-dashoffset 3.2s var(--glide), opacity 0.6s ease;
+      transition-delay: calc(var(--i) * 0.35s);
+    }
+
+    .redirected .routes path {
+      stroke-dashoffset: 0;
+      opacity: 0.75;
+    }
+
+    .star {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      width: 24px;
+      height: 24px;
+      margin: -12px 0 0 -12px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: #b5b5b5;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      opacity: 0;
+      transform: scale(0.4);
+      transition: opacity 0.9s ease, transform 0.9s var(--glide), color 0.3s ease;
+    }
+
+    .star.visible {
+      opacity: 1;
+      transform: none;
+    }
+
+    .star::before,
+    .star::after {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 8px currentColor;
+      transition: scale 0.4s var(--glide);
+    }
+
+    .star:hover::before,
+    .star.selected::before {
+      scale: 1.35;
+    }
+
+    /* Ring that ripples outwards */
+    .star::after {
+      background: none;
+      border: 1px solid currentColor;
+      box-shadow: none;
+      opacity: 0;
+    }
+
+    .star.threat::after,
+    .star.selected::after {
+      animation: ripple 2.8s ease-out infinite;
+    }
+
+    .star.threat,
+    .star:hover,
+    .star.selected {
+      color: var(--red-text);
+    }
+
+    .star span {
+      position: absolute;
+      left: 24px;
+      top: 50%;
+      translate: 0 -50%;
+      padding: 1px 7px;
+      border-radius: 3px;
+      background: rgba(3, 3, 3, 0.72);
+      line-height: 1.5;
+      white-space: nowrap;
+    }
+
+    /* Slow scanner sweep over the whole map */
+    .sweep {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, transparent, rgba(236, 106, 109, 0.09) 96%, rgba(236, 106, 109, 0.28));
+      transform: translateY(-100%);
+      animation: sweep 9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+      pointer-events: none;
+    }
+
+    /* Terminal */
+    .terminal {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+      min-height: 0;
+      overflow: hidden;
+      background: linear-gradient(to bottom, #171111, var(--bg) 60%);
+      box-shadow: 0 -12px 40px rgba(180, 38, 42, 0.16);
+    }
+
+    /* The top edge lights up from the centre as the terminal opens. */
+    .terminal::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 1px;
+      background: linear-gradient(to right, transparent, var(--red-text), transparent);
+      transform: scaleX(0);
+      transition: transform 1.8s 0.3s var(--glide);
+    }
+
+    .online .terminal::before {
+      transform: none;
+    }
+
+    .transcript {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      padding: 0 16px 10px;
+    }
+
+    .log {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      overflow: hidden;
+      -webkit-mask: linear-gradient(to bottom, transparent, #000 45%);
+      mask: linear-gradient(to bottom, transparent, #000 45%);
+    }
+
+    /* Each line opens from zero height, so the ones above glide up instead of jumping. */
+    .line {
+      flex: none;
+      display: grid;
+      grid-template-rows: 1fr;
+      color: #a35a5c;
+      transition: color 1.2s ease, grid-template-rows 0.5s var(--glide), opacity 0.4s ease;
+      animation: open 0.5s var(--glide);
+    }
+
+    .line > div {
+      min-height: 0;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+    }
+
+    .line:last-child {
+      color: var(--red-text);
+      text-shadow: 0 0 10px var(--glow);
+    }
+
+    .line.closing {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+
+    .line i {
+      font-style: normal;
+      animation: letter 0.45s ease-out both;
+    }
+
+    .dots b {
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      margin-right: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: dot 1.3s ease-in-out infinite;
+    }
+
+    .dots b:nth-child(2) { animation-delay: 0.16s; }
+    .dots b:nth-child(3) { animation-delay: 0.32s; }
+
+    .prompt {
+      flex: none;
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+      opacity: 0.35;
+      transition: opacity 1s ease;
+    }
+
+    .prompt.ready {
+      opacity: 1;
+    }
+
+    .prompt input {
+      flex: 1;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      outline: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      caret-color: var(--red-text);
+    }
+
+    /* Details of the selected system */
+    .readout {
+      min-width: 0;
+      margin: 14px 0;
+      padding: 0 16px;
+      border-left: 1px solid rgba(236, 106, 109, 0.2);
+      overflow: hidden auto;
+      transition: opacity 0.22s ease, transform 0.35s var(--glide);
+    }
+
+    .readout.changing {
+      opacity: 0;
+      transform: translateX(10px);
+    }
+
+    .readout h2 {
+      margin: 0 0 4px;
+      padding: 0;
+      border: 0;
+      color: var(--red-text);
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .readout p {
+      margin: 0;
+      color: var(--text-soft);
+      font-size: 12px;
+    }
+
+    /* Intro */
+    .intro {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      pointer-events: none;
+      transition: opacity 0.9s ease, transform 1.2s var(--glide);
+    }
+
+    .online .intro {
+      opacity: 0;
+      transform: scale(1.25);
+    }
+
+    .intro img {
+      height: 100px;
+      animation: arrive 2.2s var(--glide) both, pulse 4s 2.2s ease-in-out infinite;
+    }
+
+    .hail {
+      min-height: 1.6em;
+      letter-spacing: 0.14em;
+    }
+
+    .hail i {
+      font-style: normal;
+      animation: letter 0.6s ease-out both;
+    }
+
+    .link {
+      width: min(50%, 340px);
+      height: 2px;
+      border-radius: 1px;
+      background: rgba(236, 106, 109, 0.16);
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+
+    .link::before {
+      content: "";
+      display: block;
+      height: 100%;
+      background: linear-gradient(to right, var(--crimson), var(--red-text));
+      box-shadow: 0 0 10px var(--red-text);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 2.2s cubic-bezier(0.65, 0, 0.35, 1);
+    }
+
+    .link.active {
+      opacity: 1;
+    }
+
+    .link.active::before {
+      transform: none;
+    }
+
+    @keyframes breathe { to { transform: scale(1.05); filter: brightness(1.18); } }
+    @keyframes spin { to { transform: rotate(1turn); } }
+    @keyframes ripple { from { opacity: 0.8; scale: 1; } to { opacity: 0; scale: 4.2; } }
+    @keyframes sweep { 0% { transform: translateY(-100%); } 70%, 100% { transform: translateY(100%); } }
+    @keyframes open { from { grid-template-rows: 0fr; } }
+    @keyframes letter { from { opacity: 0; filter: blur(3px); } }
+    @keyframes dot { 0%, 60%, 100% { opacity: 0.25; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+    @keyframes arrive { from { opacity: 0; transform: translateY(14px) scale(0.92); filter: blur(8px); } }
+    @keyframes pulse { 50% { filter: drop-shadow(0 0 18px var(--glow)); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 1ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="screen">
+    <div class="map" id="map">
+      <div class="sector" id="sector">
+        <div class="drift" id="drift">
+          <div class="nebula"></div>
+          <div class="storm"></div>
+          <!-- Coordinates are the stars' positions, with x scaled by 1.78. -->
+          <svg class="routes" viewBox="0 0 178 100" aria-hidden="true">
+            <path pathLength="1" style="--i: 0" d="M99.3 24.4Q111 23 115.3 36.4" />
+            <path pathLength="1" style="--i: 1" d="M110 55.4Q119 48 115.3 36.4" />
+            <path pathLength="1" style="--i: 2" d="M75.3 54.4Q97 54 115.3 36.4" />
+            <path pathLength="1" style="--i: 3" d="M60.2 18.4Q90 9 115.3 36.4" />
+            <path pathLength="1" style="--i: 4" d="M49.5 64.4Q86 74 115.3 36.4" />
+          </svg>
+          <button class="star threat" style="--x: 64.8%; --y: 36.4%"><span>Cyrene</span></button>
+          <button class="star" style="--x: 55.8%; --y: 24.4%"><span>Meridian</span></button>
+          <button class="star" style="--x: 33.8%; --y: 18.4%"><span>Aurelia</span></button>
+          <button class="star" style="--x: 61.8%; --y: 55.4%"><span>Typhon</span></button>
+          <button class="star" style="--x: 27.8%; --y: 64.4%"><span>Judgement of Carrion</span></button>
+          <button class="star" style="--x: 42.3%; --y: 54.4%"><span>Calderis</span></button>
+        </div>
+      </div>
+      <div class="sweep"></div>
+    </div>
+
+    <div class="terminal">
+      <div class="transcript">
+        <div class="log" id="log" role="log"></div>
+        <form class="prompt" id="prompt">
+          <span>&gt;</span>
+          <input id="command" type="text" aria-label="Terminal command" autocomplete="off" spellcheck="false" disabled />
+        </form>
+      </div>
+      <div class="readout" id="readout" aria-live="polite">
+        <h2></h2>
+        <p></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="intro">
+    <img src="acqulia.webp" alt="" />
+    <div class="hail" id="hail"></div>
+    <div class="link" id="link"></div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    const starData = {
+      "Aurelia": "Frozen world. Last recorded location of the Space Hulk 'Judgement of Carrion'.",
+      "Typhon": "Jungle-covered death world with Eldar ruins.",
+      "Cyrene": "Warp activity increasing, Warp storm imminent.", // Exterminatus target. Nothing remains but ash.
+      "Calderis": "Desert world and training ground for Blood Ravens.",
+      "Judgement of Carrion": "A derelict shipwreck infested with Tyranids. Warp activity detected, incursion threat rising.",
+      "Meridian": "Key Forge World. Strategic industry center of the sector."
+    };
+
+    const validCommands = ["help", "status", "deploy", "shutdown"];
+
+    // "..." is a pause in the conversation.
+    const storyLines = [
+      "Warp Anomalies detected.",
+      "...",
+      "Warp storm imminent.",
+      "...",
+      "Threat of Warp incursions?",
+      "...",
+      "Guaranteed.",
+      "...",
+      "Recommend course of action.",
+      "...",
+      "...",
+      "Dispatch Deathwatch?",
+      "...",
+      "Negative. Assets already deployed.",
+      "...",
+      "Request Imperial fleet?",
+      "...",
+      "Negative. Incursion priority too low.",
+      "...",
+      "Requesting tactical analysis.",
+      "...",
+      "Analysis complete.",
+      "...",
+      "Xenos, Heretics and Traitors detected in the sector.",
+      "...",
+      "...",
+      "Redirect the enemy into incursion?",
+      "...",
+      "Feasible.",
+      "...",
+      "Confirmed. Redirection in progress."
+    ];
+
+    /** Type text into an element; each letter fades in on its own. */
+    async function type(element, text, delay) {
+      for (const letter of text) {
+        const span = document.createElement("i");
+        span.textContent = letter;
+        element.append(span);
+        await sleep(delay);
+      }
+    }
+
+    function addLine(text = "") {
+      const line = document.createElement("div");
+      line.className = "line";
+      const content = document.createElement("div");
+      content.textContent = text;
+      line.append(content);
+      $("log").append(line);
+      // Lines this far up have scrolled out of view.
+      if ($("log").children.length > 40) $("log").firstChild.remove();
+      return content;
+    }
+
+    async function pause(ms) {
+      const content = addLine();
+      content.className = "dots";
+      content.innerHTML = "<b></b><b></b><b></b>";
+      await sleep(ms);
+      content.parentElement.classList.add("closing");
+      await sleep(400);
+      content.parentElement.remove();
+    }
+
+    let selecting;
+    function select(star) {
+      const name = star.textContent.trim();
+      document.querySelector(".star.selected")?.classList.remove("selected");
+      star.classList.add("selected");
+      $("readout").classList.add("changing");
+      clearTimeout(selecting);
+      selecting = setTimeout(() => {
+        $("readout").querySelector("h2").textContent = name;
+        $("readout").querySelector("p").textContent = starData[name];
+        $("readout").classList.remove("changing");
+      }, 220);
+    }
+
+    const stars = [...document.querySelectorAll(".star")];
+    for (const star of stars) {
+      star.addEventListener("click", () => {
+        select(star);
+        if (!$("command").disabled) addLine(`> Threat analysis: ${star.textContent.trim()}`);
+      });
+    }
+
+    // The map leans away from the pointer a little.
+    $("map").addEventListener("pointermove", (event) => {
+      const box = $("map").getBoundingClientRect();
+      const x = (event.clientX - box.left) / box.width - 0.5;
+      const y = (event.clientY - box.top) / box.height - 0.5;
+      $("drift").style.transform = `translate(${x * -14}px, ${y * -10}px)`;
+    });
+    $("map").addEventListener("pointerleave", () => ($("drift").style.transform = ""));
+
+    $("prompt").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const command = $("command").value.trim().toLowerCase();
+      $("command").value = "";
+      if (!command) return;
+      addLine(`> ${command}`);
+      addLine(validCommands.includes(command) ? `[Executed: ${command}]` : `Invalid command: ${command}`);
+    });
+
+    async function revealStars() {
+      for (const star of stars) {
+        star.classList.add("visible");
+        await sleep(star.classList.contains("threat") ? 1800 : 450);
+      }
+    }
+
+    async function play() {
+      await sleep(2400);
+      await type($("hail"), "Priority Hail", 90);
+      await sleep(500);
+      $("link").classList.add("active");
+      await sleep(2500);
+
+      document.body.classList.add("online");
+      select(stars[0]);
+      await sleep(1300);
+
+      revealStars();
+      for (const [index, line] of storyLines.entries()) {
+        if (line === "...") {
+          await pause(1900);
+          continue;
+        }
+        $("sector").style.setProperty("--storm", (index + 1) / storyLines.length);
+        await type(addLine(), line, 48);
+      }
+
+      // The enemies are sent to Cyrene.
+      $("sector").classList.add("redirected");
+      $("prompt").classList.add("ready");
+      $("command").disabled = false;
+      $("command").focus({ preventScroll: true });
+    }
+
+    play();
+  </script>
+</body>
+</html>
