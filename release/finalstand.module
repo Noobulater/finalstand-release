@@ -2,12 +2,12 @@
 Name = finalstand
 UIName = Final Stand
 Description = A sizeable and sustainable update to the last stand mode, unifying and expanding the last stand's mod landscape.
-ModVersion = 0.81
+ModVersion = 0.82
 ModFolder = finalstand
 ; Note: the engine mounts the following automat(g)icaly:
 ; 	movies:	GameAssets\Data\Movies
 ; 	folder:	GameAssets\Locale\<lang>
-UCSBaseIndex = 66700000
+UCSBaseIndex = 31100000
 
 [attrib:common]
 folder.01 = finalstand\DataAttrib
@@ -148,19 +148,18 @@ folder.01 = GameAssets\Locale\TChinese\Movies
 folder.01 = finalstand\Data
 folder.02 = GameAssets\Data
 archive.01 = finalstand\Archives\finalstand_data.sga
-archive.02 = finalstand\Archives\race_admech.sga
-archive.03 = finalstand\Archives\race_chaos.sga
-archive.04 = finalstand\Archives\race_eldar.sga
-archive.05 = finalstand\Archives\race_ig.sga
-archive.06 = finalstand\Archives\race_marine.sga
-archive.07 = finalstand\Archives\race_necron.sga
-archive.08 = finalstand\Archives\race_sister.sga
-archive.09 = finalstand\Archives\race_tau.sga
-archive.10 = finalstand\Archives\race_tyranid.sga
-archive.11 = finalstand\Archives\race_ork.sga
-archive.12 = finalstand\Archives\race_knight.sga
-archive.13 = finalstand\Archives\content_data.sga
-
+archive.02 = finalstand\Archives\finalstand_menus.sga
+archive.03 = finalstand\Archives\race_admech.sga
+archive.04 = finalstand\Archives\race_chaos.sga
+archive.05 = finalstand\Archives\race_eldar.sga
+archive.06 = finalstand\Archives\race_ig.sga
+archive.07 = finalstand\Archives\race_marine.sga
+archive.08 = finalstand\Archives\race_necron.sga
+archive.09 = finalstand\Archives\race_sister.sga
+archive.10 = finalstand\Archives\race_tau.sga
+archive.11 = finalstand\Archives\race_tyranid.sga
+archive.12 = finalstand\Archives\race_ork.sga
+archive.13 = finalstand\Archives\race_knight.sga
 archive.14 = GameAssets\Archives\005_laststand.sga
 archive.15 = GameAssets\Archives\005_multiplayer.sga
 archive.16 = GameAssets\Archives\005_data.sga
