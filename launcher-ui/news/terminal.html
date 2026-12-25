@@ -6,10 +6,26 @@
   <title>Dawn of War Terminal UI</title>
   <link rel="stylesheet" href="news.css" />
   <style>
+    /* How far the map has closed in on Cyrene, from 0 to 1. Registered so that it can be animated. */
+    @property --focus {
+      syntax: "<number>";
+      inherits: true;
+      initial-value: 0;
+    }
+
+    /* Progress of the parts of the targeting animation, each from 0 to 1 */
+    @property --row { syntax: "<number>"; inherits: false; initial-value: 0; }
+    @property --column { syntax: "<number>"; inherits: false; initial-value: 0; }
+    @property --box { syntax: "<number>"; inherits: false; initial-value: 0; }
+
+    /* The point of the sector in the middle of the map */
+    @property --cx { syntax: "<percentage>"; inherits: true; initial-value: 50%; }
+    @property --cy { syntax: "<percentage>"; inherits: true; initial-value: 50%; }
+
     :root {
-      --glide: cubic-bezier(0.22, 1, 0.36, 1);
-      --glow: rgba(236, 106, 109, 0.45);
-      --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+      --console: #17100f;
+      --console-text: #ff8c8e;
+      --terminal-font: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif;
     }
 
     html,
@@ -19,240 +35,930 @@
     }
 
     body {
-      background: #030303;
+      background-color: var(--bg);
+      box-shadow: inset 0 0 8px 4px rgba(0, 0, 0, 0.5);
       color: var(--red-text);
-      font-family: var(--mono);
-      font-size: 13px;
-      line-height: 1.6;
+      font-family: var(--terminal-font);
+      font-size: 14px;
+      line-height: 1.5em;
     }
 
-    /* Map above, terminal below. The terminal's row grows from nothing when the intro ends. */
+    /* Map above, terminal below */
+    :root {
+      --terminal-height: clamp(180px, 36vh, 320px);
+    }
+
     .screen {
       display: grid;
-      grid-template-rows: minmax(0, 1fr) 0px;
+      grid-template-rows: minmax(0, 1fr) var(--terminal-height);
       height: 100%;
-      transition: grid-template-rows 1.4s var(--glide);
+      visibility: hidden;
     }
 
+    /* Switches on from a bright line once the hail has collapsed into one */
     .online .screen {
-      grid-template-rows: minmax(0, 1fr) clamp(150px, 32vh, 230px);
+      visibility: visible;
+      animation: power-on 0.8s cubic-bezier(0.25, 0.8, 0.25, 1) 0.3s both;
+    }
+
+    /* The glass on top: scanlines, dark corners, a faint reflection, a band of light that rolls down
+       the screen and a slight flicker */
+    .fx {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      overflow: hidden;
+      background:
+        repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.2) 0 1px, transparent 1px 3px),
+        radial-gradient(ellipse 75% 70% at 50% 46%, transparent 55%, rgb(0 0 0 / 0.45)),
+        linear-gradient(165deg, rgb(255 225 225 / 0.03), transparent 35%);
+      pointer-events: none;
+    }
+
+    .fx::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -25%;
+      height: 25%;
+      background: linear-gradient(transparent, rgb(255 150 150 / 0.035), transparent);
+      animation: roll 9s linear infinite;
+    }
+
+    .fx::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: #000;
+      opacity: 0;
+      animation: dim 6s linear infinite;
+    }
+
+    @keyframes power-on {
+      from { transform: scale(0, 0.005); filter: brightness(4); }
+      25% { transform: scale(1, 0.005); filter: brightness(3); }
+      to { transform: none; filter: none; }
+    }
+
+    @keyframes power-off {
+      50% { transform: scale(1, 0.005); filter: brightness(2.5); }
+      to { transform: scale(0, 0.005); filter: brightness(4); opacity: 0; }
+    }
+
+    @keyframes roll {
+      to { transform: translateY(500%); }
+    }
+
+    @keyframes dim {
+      0%, 37%, 39%, 71%, 73.5%, to { opacity: 0; }
+      38% { opacity: 0.06; }
+      72% { opacity: 0.04; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .online .screen,
+      .online .intro,
+      .fx::before,
+      .fx::after {
+        animation: none;
+      }
+
+      .online .intro {
+        opacity: 0;
+      }
     }
 
     /* Map */
     .map {
+      --storm: 0;
+      user-select: none;
       position: relative;
       container-type: size;
       display: grid;
       place-items: center;
       overflow: hidden;
-      opacity: 0;
-      transition: opacity 2.4s ease;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      background: #030303;
+      box-shadow: 0 0 8px rgba(236, 106, 109, 0.1);
+      transition-property: --focus, --cx, --cy;
+      transition-duration: var(--pace, 1.1s);
+      transition-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
     }
 
-    .online .map {
-      opacity: 1;
-    }
-
-    /* Keeps the picture's shape, so the stars stay in place at any window size. */
+    /* Two layers that move together: the map, and the planets on top. The targeting is in between.
+       They fill the map at any window size, the picture stretched with them, and the planets are placed
+       in percent of it, so they stay in the same place on the picture. */
     .sector {
-      --storm: 0;
+      grid-area: 1 / 1;
+      --zoom: calc(1 + var(--focus) * 1.2);
       position: relative;
-      width: min(100cqw, 178cqh);
-      aspect-ratio: 178 / 100;
-      transform: scale(1.18);
-      transition: transform 5s var(--glide);
-    }
-
-    .online .sector {
-      transform: scale(1);
-    }
-
-    .drift {
-      position: absolute;
-      inset: 0;
-      transition: transform 0.9s var(--glide);
+      width: 100cqw;
+      height: 100cqh;
+      transform-origin: var(--cx) var(--cy);
+      transform: translate(calc(50% - var(--cx)), calc(50% - var(--cy))) scale(var(--zoom));
     }
 
     .nebula {
       position: absolute;
       inset: 0;
-      background: url("starmap_bg.webp") center / cover;
-      -webkit-mask: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
-      mask: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
-      animation: breathe 26s ease-in-out infinite alternate;
+      /* Slightly darkened so that the planets stand out */
+      background: linear-gradient(rgb(0 0 0 / 0.3) 0 0), url("starmap_bg.webp") 0 0 / 100% 100%;
     }
 
-    /* The warp storm gathering over Cyrene. The script raises --storm as the story goes on. */
+    /* The rest of the sector darkens as the map closes in. */
+    .nebula::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at var(--cx) var(--cy), transparent 10%, #000 48%);
+      opacity: calc(var(--focus) * 0.75);
+    }
+
+    /* The warp storm around Cyrene. The script raises --storm as the story goes on. It is a fifth of
+       the map wide, or less on a wide, low map, where it would swallow the planets near it; the script
+       works out its reach the same way. */
     .storm {
       position: absolute;
       left: 64.8%;
       top: 36.4%;
-      width: 34%;
+      width: min(21cqw, 37.38cqh);
       aspect-ratio: 1;
       translate: -50% -50%;
-      scale: calc(0.5 + var(--storm) * 0.7);
-      opacity: calc(var(--storm) * 0.75);
+      scale: calc(0.45 + var(--storm) * 0.55);
+      opacity: calc(var(--storm) * 0.85);
       mix-blend-mode: screen;
-      transition: opacity 3s ease, scale 6s var(--glide);
+      rotate: calc(var(--storm) * 150deg);
+      /* Each rise bursts outwards, overshoots a little and settles. */
+      transition: opacity 0.35s ease-out, scale 1.1s cubic-bezier(0.15, 1.5, 0.4, 1), rotate 2.6s cubic-bezier(0.1, 0.8, 0.2, 1);
     }
 
-    .storm::before,
-    .storm::after {
-      content: "";
+    /* The eruption: a flare at Cyrene and a shockwave that rolls out over the sector */
+    .burst {
       position: absolute;
-      inset: 0;
+      left: 64.8%;
+      top: 36.4%;
+      width: 60%;
+      aspect-ratio: 1;
       border-radius: 50%;
-      background: conic-gradient(from 0deg, transparent, rgba(180, 38, 42, 0.8), transparent 35%, rgba(116, 40, 150, 0.6) 60%, transparent 85%);
-      -webkit-mask: radial-gradient(closest-side, transparent 8%, #000 35%, transparent);
-      mask: radial-gradient(closest-side, transparent 8%, #000 35%, transparent);
-      filter: blur(7px);
-      animation: spin 24s linear infinite;
-    }
-
-    .storm::after {
-      inset: 16%;
-      animation: spin 15s linear infinite reverse;
-    }
-
-    .routes {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      overflow: visible;
-    }
-
-    .routes path {
-      fill: none;
-      stroke: var(--red-text);
-      stroke-width: 0.35;
-      stroke-linecap: round;
-      stroke-dasharray: 1;
-      stroke-dashoffset: 1;
+      translate: -50% -50%;
       opacity: 0;
-      filter: drop-shadow(0 0 1px var(--crimson-hover));
-      transition: stroke-dashoffset 3.2s var(--glide), opacity 0.6s ease;
-      transition-delay: calc(var(--i) * 0.35s);
+      mix-blend-mode: screen;
+      pointer-events: none;
     }
 
-    .redirected .routes path {
-      stroke-dashoffset: 0;
-      opacity: 0.75;
+    .burst.flare {
+      width: 25%;
+      background: radial-gradient(closest-side, #ffd9c8, rgba(232, 72, 76, 0.8) 22%, rgba(104, 42, 150, 0.45) 55%, transparent);
     }
 
+    .burst.wave {
+      background: radial-gradient(closest-side, transparent 78%, rgba(150, 50, 170, 0.25) 92%, rgba(255, 110, 100, 0.7) 98.5%, transparent);
+    }
+
+    .erupt .flare {
+      animation: flare 1.3s ease-out;
+    }
+
+    .erupt .wave {
+      animation: wave 1.5s cubic-bezier(0.1, 0.7, 0.3, 1);
+    }
+
+    /* Stacked, slightly turned rings of arms, which together curve into a spiral */
+    .storm i {
+      --size: calc(var(--n) * 16%);
+      position: absolute;
+      inset: calc((100% - var(--size)) / 2);
+      border-radius: 50%;
+      background: repeating-conic-gradient(from calc(var(--n) * -26deg), transparent 0deg, rgba(190, 40, 46, 0.75) 22deg, transparent 50deg, rgba(104, 42, 150, 0.8) 88deg, transparent 120deg);
+      -webkit-mask: radial-gradient(closest-side, transparent 52%, #000 76%, transparent);
+      mask: radial-gradient(closest-side, transparent 52%, #000 76%, transparent);
+      filter: blur(2px);
+      animation: spin 60s linear infinite;
+    }
+
+    /* A small globe lit from the upper left, in a dark gap and a thin ring, on a dark patch that hides
+       the nebula behind it. Each planet sets its own --light and --shade. */
     .star {
+      --ring: #9c9c9c; /* outline, leader line and label; red once the warp storm threatens the planet */
       position: absolute;
       left: var(--x);
       top: var(--y);
-      width: 24px;
-      height: 24px;
-      margin: -12px 0 0 -12px;
+      width: 12px;
+      height: 12px;
+      margin: -6px 0 0 -6px;
       padding: 0;
       border: 0;
-      background: none;
-      color: #b5b5b5;
+      border-radius: 50%;
+      background:
+        linear-gradient(125deg, transparent 38%, rgba(0, 0, 0, 0.88) 82%),
+        radial-gradient(ellipse 45% 22% at 62% 34%, var(--shade), transparent),
+        radial-gradient(ellipse 60% 18% at 32% 64%, var(--shade), transparent),
+        var(--light);
+      box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.9), 0 0 0 4px var(--ring), 0 0 14px 12px rgba(0, 0, 0, 0.7);
+      color: #fff;
       font: inherit;
-      font-size: 12px;
       cursor: pointer;
       opacity: 0;
-      transform: scale(0.4);
-      transition: opacity 0.9s ease, transform 0.9s var(--glide), color 0.3s ease;
+      scale: calc(1 / var(--zoom)); /* stays the same size as the map zooms */
+      transition: box-shadow 0.3s ease, opacity 1s ease;
+    }
+
+    .star:not(.visible) {
+      pointer-events: none;
     }
 
     .star.visible {
       opacity: 1;
-      transform: none;
     }
 
-    .star::before,
-    .star::after {
-      content: "";
-      position: absolute;
-      inset: 8px;
-      border-radius: 50%;
-      background: currentColor;
-      box-shadow: 0 0 8px currentColor;
-      transition: scale 0.4s var(--glide);
+    .star.threat {
+      --ring: #e8484c;
     }
 
-    .star:hover::before,
-    .star.selected::before {
-      scale: 1.35;
-    }
-
-    /* Ring that ripples outwards */
-    .star::after {
-      background: none;
-      border: 1px solid currentColor;
-      box-shadow: none;
-      opacity: 0;
-    }
-
-    .star.threat::after,
-    .star.selected::after {
-      animation: ripple 2.8s ease-out infinite;
-    }
-
-    .star.threat,
     .star:hover,
     .star.selected {
-      color: var(--red-text);
+      --ring: #fff;
+    }
+
+    .star.threat:hover,
+    .star.threat.selected {
+      --ring: #ff9a9c;
+    }
+
+    /* Leader line: starts on the outline, 10px from the centre, and rises to the label. */
+    .star::before {
+      content: "";
+      position: absolute;
+      left: 6px;
+      top: 6px;
+      width: 20px;
+      height: 1px;
+      background: var(--ring);
+      transform-origin: 0 50%;
+      transform: translateY(-50%) rotate(-45deg) translateX(10px);
+      transition: background-color 0.3s ease;
     }
 
     .star span {
       position: absolute;
-      left: 24px;
-      top: 50%;
+      left: 31px;
+      top: -15px;
       translate: 0 -50%;
-      padding: 1px 7px;
-      border-radius: 3px;
-      background: rgba(3, 3, 3, 0.72);
-      line-height: 1.5;
+      text-shadow: 0 0 2px #000, 0 0 4px #000, 0 1px 6px #000, 0 0 12px #000;
+      color: #dcdcdc;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 18px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
       white-space: nowrap;
+      transition: color 0.3s ease;
     }
 
-    /* Slow scanner sweep over the whole map */
-    .sweep {
+    /* Rings go out from the planet while it changes colour. */
+    .star.beacon::after {
+      content: "";
       position: absolute;
-      inset: 0;
-      background: linear-gradient(to bottom, transparent, rgba(236, 106, 109, 0.09) 96%, rgba(236, 106, 109, 0.28));
-      transform: translateY(-100%);
-      animation: sweep 9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+      inset: -4px;
+      box-sizing: border-box;
+      border: 1.5px solid var(--ring);
+      border-radius: 50%;
+      opacity: 0;
+      pointer-events: none;
+      transition: border-color 0.9s ease;
+      animation: ping 1.1s ease-out 4;
+    }
+
+    .star.beacon,
+    .star.beacon::before,
+    .star.beacon span {
+      transition-duration: 0.9s;
+    }
+
+    /* Label below the planet, where another planet is in the way above */
+    .star.low::before {
+      transform: translateY(-50%) rotate(45deg) translateX(10px);
+    }
+
+    .star.low span {
+      top: 28px;
+    }
+
+    .star.threat span {
+      color: #ff7a7d;
+    }
+
+    .star:hover span,
+    .star.selected span {
+      color: #fff;
+    }
+
+    /* The space hulk is a wreck, not a planet: a grey arrowhead with a chevron, in the same ring, turned
+       the way it is heading. The light on it still comes from the upper left, as on the planets. */
+    .star.hulk {
+      background: none;
+      box-shadow: 0 0 14px 10px rgba(0, 0, 0, 0.55);
+    }
+
+    .wreck {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      translate: -50% -50%;
+      rotate: 45deg; /* under way, up and to the right; turned further, one side lies flat and it seems to point down */
+      overflow: visible;
+    }
+
+    /* A dark gap and a thin ring outside the hull, as around the planets */
+    .wreck .edge {
+      fill: none;
+      stroke: var(--ring);
+      stroke-width: 5;
+      stroke-miterlimit: 2.6; /* a sharp tip, and the tail's corners cut off instead of spiking */
+      transition: stroke 0.3s ease;
+    }
+
+    .wreck .hull {
+      fill: url(#wreck-light);
+      stroke: rgba(0, 0, 0, 0.92);
+      stroke-width: 3;
+      stroke-miterlimit: 2.6;
+      paint-order: stroke; /* the dark gap only outside */
+    }
+
+    /* A smaller chevron inside, as on the insignia */
+    .wreck .mark {
+      fill: none;
+      stroke: rgba(0, 0, 0, 0.8);
+      stroke-width: 1.2;
+    }
+
+    /* Enemy ships. Each is a diamond in its faction's colour, with a glow and a shadow but no outline,
+       drifting a little towards the side it fights. They come and go: most fade in and out quietly, but
+       when the augur finds them more warp in, a rift opening and the ship flaring out of it. Until then
+       they are unidentified and their colours are washed out. The element is the area the mouse can find;
+       the diamond is drawn on it, and the rift around it. */
+    .ship {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      width: 15px;
+      height: 15px;
+      margin: -7.5px 0 0 -7.5px;
+      transform: scale(calc(1 / var(--zoom))); /* stays the same size as the map zooms */
+      --seen: 0.72; /* slightly see-through, so the map shows under them */
+      opacity: 0;
+      scale: 0.6;
+      pointer-events: none;
+      /* It moves at the pace the script gives it, slowly near the planets */
+      transition: opacity 3s ease, scale 3s ease, left var(--travel, 2.4s) var(--ease, ease-in-out), top var(--travel, 2.4s) var(--ease, ease-in-out);
+      animation: drift 5s ease-in-out var(--phase) infinite alternate;
+    }
+
+    .ship::before {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      border-radius: 1px;
+      background: var(--faction);
+      box-shadow: 0 0 7px 1px color-mix(in srgb, var(--glow) 75%, transparent), 0 1px 4px rgba(0, 0, 0, 0.9);
+      rotate: 45deg;
+      filter: saturate(0.08) brightness(0.85);
+      transition: filter 1.8s ease var(--tint-delay);
+    }
+
+    /* In colour once the augur knows them, the Imperium's own from the start */
+    .identified .ship::before,
+    .ship.known::before {
+      filter: none;
+    }
+
+    .ship::after {
+      content: "";
+      position: absolute;
+      inset: -3px;
+      border: 1px solid rgba(190, 100, 255, 0.9);
+      border-radius: 50%;
+      box-shadow: 0 0 10px rgba(160, 60, 255, 0.8), inset 0 0 8px rgba(160, 60, 255, 0.6);
+      opacity: 0;
+    }
+
+    .ship.shown {
+      opacity: var(--seen);
+      scale: 1;
+      pointer-events: auto;
+    }
+
+    .ship.gone {
+      opacity: 0;
+      scale: 0.6;
       pointer-events: none;
     }
 
-    /* Terminal */
-    .terminal {
-      position: relative;
-      display: grid;
-      grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-      min-height: 0;
-      overflow: hidden;
-      background: linear-gradient(to bottom, #171111, var(--bg) 60%);
-      box-shadow: 0 -12px 40px rgba(180, 38, 42, 0.16);
+    /* Going down to a planet: it shrinks and fades as it gets there, slowly at first, still moving. */
+    .ship.landing {
+      opacity: 0;
+      scale: 0.5;
+      pointer-events: none;
+      transition: opacity 4s ease-in, scale 4s ease-in, left var(--travel) var(--ease), top var(--travel) var(--ease);
     }
 
-    /* The top edge lights up from the centre as the terminal opens. */
-    .terminal::before {
+    .ship.warp {
+      transition: none;
+      animation:
+        warp-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) var(--delay) backwards,
+        drift 5s ease-in-out var(--phase) infinite alternate;
+    }
+
+    .ship.warp::after {
+      animation: rift 0.9s ease-out var(--delay) both;
+    }
+
+    /* The Necron tomb ship, woken by the warp incursion, comes out of nothing slowly in a green ring. */
+    .ship.tomb::after {
+      border-color: color-mix(in srgb, var(--faction) 90%, transparent);
+      box-shadow: 0 0 12px color-mix(in srgb, var(--faction) 80%, transparent), inset 0 0 8px color-mix(in srgb, var(--faction) 60%, transparent);
+    }
+
+    .ship.warp.tomb {
+      animation:
+        warp-in 1.8s cubic-bezier(0.2, 0.8, 0.2, 1) var(--delay) backwards,
+        drift 5s ease-in-out var(--phase) infinite alternate;
+    }
+
+    .ship.warp.tomb::after {
+      animation: rift 1.8s ease-out var(--delay) both;
+    }
+
+    /* Trading fire with an enemy */
+    .ship.firing::before {
+      animation: fire 0.2s ease-in-out 4;
+    }
+
+    /* Destroyed, by the storm or in a fight: it flashes red twice in a red ring, and is gone. */
+    .ship.hit {
+      transition: none;
+      pointer-events: none;
+      animation: destroyed 0.9s ease-out var(--delay) forwards;
+    }
+
+    .ship.hit::before {
+      animation: burn 0.9s linear var(--delay) forwards;
+    }
+
+    .ship.hit::after {
+      border-color: rgba(255, 70, 60, 0.95);
+      box-shadow: 0 0 12px rgba(255, 40, 40, 0.9), inset 0 0 8px rgba(255, 40, 40, 0.7);
+      animation: rift 0.9s ease-out var(--delay) both;
+    }
+
+    /* Going into the warp: power gathers round the ship, it flares, and it is gone in a rift. */
+    .ship.spooling::before {
+      animation: spool 1.2s ease-in forwards;
+    }
+
+    .ship.spooling::after {
+      animation: gather 1.2s ease-in forwards;
+    }
+
+    .ship.jump {
+      transition: none;
+      pointer-events: none;
+    }
+
+    .ship.jump::before {
+      animation: jump-out 0.35s ease-in forwards;
+    }
+
+    .ship.jump::after {
+      animation: rift 0.7s ease-out both;
+    }
+
+    /* Its wake races across the sector to where it comes out, and the tail follows it in. The line
+       stays as thin as the map zooms. */
+    .wake {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      width: var(--length);
+      height: calc(2px / var(--zoom));
+      margin-top: calc(-1px / var(--zoom));
+      border-radius: 1px;
+      background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--faction) 75%, transparent) 75%, #fff);
+      box-shadow: 0 0 calc(6px / var(--zoom)) color-mix(in srgb, var(--faction) 60%, transparent);
+      transform-origin: 0 50%;
+      rotate: var(--angle);
+      pointer-events: none;
+      animation: wake 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    @keyframes spool {
+      to { filter: brightness(1.9); }
+    }
+
+    @keyframes gather {
+      from { opacity: 0; scale: 2.6; }
+      to { opacity: 1; scale: 0.8; }
+    }
+
+    @keyframes jump-out {
+      from { filter: brightness(1.9); }
+      35% { scale: 1.9; filter: brightness(3); }
+      to { scale: 0; opacity: 0; filter: brightness(3); }
+    }
+
+    @keyframes wake {
+      from { scale: 0 1; clip-path: inset(-8px 0 -8px 0); }
+      50% { scale: 1 1; clip-path: inset(-8px 0 -8px 0); }
+      to { scale: 1 1; clip-path: inset(-8px 0 -8px 100%); }
+    }
+
+    @keyframes warp-in {
+      from { opacity: 0; scale: 0; filter: brightness(3); }
+      30% { opacity: 1; scale: 2.2; filter: brightness(3); }
+      to { opacity: var(--seen); scale: 1; filter: none; }
+    }
+
+    @keyframes fire {
+      50% { filter: brightness(2.4); scale: 1.25; }
+    }
+
+    @keyframes destroyed {
+      10% { opacity: 1; scale: 1.9; }
+      25% { opacity: 0.35; scale: 1.25; }
+      40% { opacity: 1; scale: 1.7; }
+      to { opacity: 0; scale: 0.4; }
+    }
+
+    @keyframes burn {
+      from, to {
+        background: #ff3434;
+        box-shadow: 0 0 10px 3px rgba(255, 40, 40, 0.95), 0 1px 4px rgba(0, 0, 0, 0.9);
+        filter: none;
+      }
+    }
+
+    @keyframes rift {
+      from { opacity: 0; scale: 0.2; }
+      20% { opacity: 1; }
+      to { opacity: 0; scale: 1.6; }
+    }
+
+    @keyframes drift {
+      to { translate: var(--dx) var(--dy); }
+    }
+
+    /* What a ship is, beside it while the mouse is on it */
+    .contact {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 1;
+      padding: 3px 0 3px 8px;
+      border-left: 1px solid var(--faction);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 16px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      text-shadow: 0 0 2px #000, 0 0 4px #000, 0 1px 6px #000, 0 0 12px #000;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+    }
+
+    .contact.shown {
+      opacity: 1;
+    }
+
+    /* On the left of the ship, near the right edge of the map */
+    .contact.flip {
+      padding: 3px 8px 3px 0;
+      border-left: 0;
+      border-right: 1px solid var(--faction);
+      text-align: right;
+    }
+
+    .contact small {
+      display: block;
+      color: color-mix(in srgb, var(--faction) 70%, #fff);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ship,
+      .ship::before,
+      .ship::after {
+        animation: none !important;
+      }
+
+      .ship.hit,
+      .ship.jump {
+        opacity: 0;
+      }
+
+      .wake {
+        display: none;
+      }
+    }
+
+    /* Targeting: a line drops to the planet's height, another crosses to its position, then brackets
+       open around it with its name and position. The script keeps --tx and --ty on the planet while the
+       map zooms. After a scan the lines go, and the brackets stay until the player leaves the planet. */
+    .target {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .target.row,
+    .target.column,
+    .target.box {
+      visibility: visible;
+    }
+
+    .target > div {
+      position: absolute;
+      left: 0;
+      top: 0;
+      box-sizing: border-box;
+    }
+
+    .target-row,
+    .target-column {
+      background: #ff4b4f;
+      box-shadow: 0 0 8px var(--crimson-hover);
+    }
+
+    .target-row {
+      width: 100%;
+      height: 1px;
+      transform: translateY(calc(var(--ty) * var(--row)));
+    }
+
+    .target.row .target-row {
+      --row: 1;
+      transition: --row 0.4s cubic-bezier(0.3, 0, 0.1, 1), opacity 0.3s ease;
+    }
+
+    .target-column {
+      width: 1px;
+      height: 100%;
+      opacity: 0;
+      transform: translateX(calc(var(--tx) * var(--column)));
+    }
+
+    .target.column .target-column {
+      --column: 1;
+      opacity: 1;
+      transition: --column 0.4s cubic-bezier(0.3, 0, 0.1, 1), opacity 0.1s ease;
+    }
+
+    /* Only the corners of a square */
+    .target .target-box {
+      --size: calc(var(--box) * 190px);
+      left: var(--tx);
+      top: var(--ty);
+      width: var(--size);
+      height: var(--size);
+      border: 1.5px solid #ff4b4f;
+      filter: drop-shadow(0 0 4px var(--crimson-hover));
+      opacity: 0;
+      translate: -50% -50%;
+      -webkit-mask: conic-gradient(at 20px 20px, transparent 75%, #000 0) 0 0 / calc(100% - 20px) calc(100% - 20px);
+      mask: conic-gradient(at 20px 20px, transparent 75%, #000 0) 0 0 / calc(100% - 20px) calc(100% - 20px);
+    }
+
+    .target.box .target-box {
+      --box: 1;
+      opacity: 1;
+      transition: --box 0.5s cubic-bezier(0.2, 0, 0.1, 1), opacity 0.3s ease;
+    }
+
+    /* The planet and its position, under the brackets */
+    .target .target-label {
+      left: var(--tx);
+      top: calc(var(--ty) + 104px);
+      translate: -50% 0;
+      color: #ff7a7d;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 16px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      white-space: pre;
+      text-shadow: 0 0 2px #000, 0 0 4px #000, 0 0 10px #000;
+      opacity: 0;
+    }
+
+    .target.box .target-label {
+      opacity: 1;
+      transition: opacity 0.3s ease 0.3s;
+    }
+
+    .target.held .target-row,
+    .target.held .target-column {
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+
+    .target.done > div {
+      opacity: 0 !important;
+    }
+
+    /* The warning, flashed over the middle of the map, in the lettering of the hail and the link */
+    .alarm {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      translate: -50% -50%;
+      padding: 0.45em 1.4em 0.45em 1.7em; /* the letter spacing adds room on the right */
+      background: radial-gradient(closest-side, rgba(0, 0, 0, 0.85) 45%, transparent);
+      color: #ff6266;
+      font-size: clamp(20px, 4.6cqw, 46px);
+      letter-spacing: 0.3em;
+      line-height: 1;
+      text-transform: uppercase;
+      white-space: nowrap;
+      text-shadow: 0 0 6px var(--crimson-hover);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .alarm.flash {
+      animation: alarm 3.2s ease-out;
+    }
+
+    /* Read-outs over the map: notches along the edges, light years down the side and the position in
+       the sector */
+    .hud {
+      --tick: 255 140 142; /* --console-text, as RGB */
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      color: rgb(var(--tick) / 0.55);
+      font-size: 10.5px;
+      line-height: 16px;
+      letter-spacing: 0.1em;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 4px #000;
+      pointer-events: none;
+    }
+
+    /* Planets that pass under the ruler fade out, so its marks stay readable. */
+    .hud::before {
       content: "";
       position: absolute;
-      inset: 0 0 auto;
-      height: 1px;
-      background: linear-gradient(to right, transparent, var(--red-text), transparent);
-      transform: scaleX(0);
-      transition: transform 1.8s 0.3s var(--glide);
+      inset: 0 auto 0 0;
+      width: 96px;
+      background: linear-gradient(to right, rgb(3 3 3 / 0.85), rgb(3 3 3 / 0.6) 48px, transparent);
     }
 
-    .online .terminal::before {
-      transform: none;
+    .ruler-x,
+    .ruler-y {
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+
+    .ruler-x {
+      right: 0;
+      height: 8px;
+      background:
+        repeating-linear-gradient(to right, rgb(var(--tick) / 0.45) 0 1px, transparent 1px 10%) 0 0 / 100% 8px no-repeat,
+        repeating-linear-gradient(to right, rgb(var(--tick) / 0.28) 0 1px, transparent 1px 2%) 0 0 / 100% 4px no-repeat;
+    }
+
+    .ruler-y {
+      bottom: 0;
+      width: 9px;
+      background:
+        linear-gradient(rgb(var(--tick) / 0.4), rgb(var(--tick) / 0.4)) 0 0 / 1px 100% no-repeat,
+        repeating-linear-gradient(to bottom, rgb(var(--tick) / 0.45) 0 1px, transparent 1px 10%) 0 0 / 9px 100% no-repeat,
+        repeating-linear-gradient(to bottom, rgb(var(--tick) / 0.28) 0 1px, transparent 1px 2%) 0 0 / 5px 100% no-repeat;
+    }
+
+    .ruler-y span {
+      position: absolute;
+      left: 13px;
+      translate: 0 -50%;
+      white-space: nowrap;
+    }
+
+    .coordinates {
+      position: absolute;
+      left: 22px;
+      top: 14px;
+      white-space: pre;
+    }
+
+    /* The seed the sector was made from, so that the same one can be made again, under the Inquisition's
+       symbol in the same colour */
+    .seed {
+      position: absolute;
+      right: 14px;
+      bottom: 10px;
+    }
+
+    .seed::before {
+      content: "";
+      display: block;
+      height: 34px;
+      margin-bottom: 6px;
+      background: currentColor;
+      -webkit-mask: url("inquisition.webp") center / contain no-repeat;
+      mask: url("inquisition.webp") center / contain no-repeat;
+    }
+
+    /* A planet's details, opened with the info command; the script places it next to the planet. It
+       takes the colour of the planet's status: grey when stable, gold on watch, red under threat. */
+    .popover {
+      --status: #5a5a5a;
+      --status-text: #fff;
+      position: absolute;
+      z-index: 2;
+      box-sizing: border-box;
+      width: 208px;
+      border: 1px solid var(--status);
+      background: #000;
+      box-shadow: 0 8px 28px 6px rgba(0, 0, 0, 0.85);
+      animation: appear 0.15s ease;
+    }
+
+    .popover[data-status="warning"] {
+      --status: #f5c56b;
+      --status-text: #1d1408;
+    }
+
+    .popover[data-status="threat"] {
+      --status: var(--crimson);
+    }
+
+    .popover[hidden] {
+      display: none;
+    }
+
+    .popover-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-left: 12px;
+      background: var(--status);
+      color: var(--status-text);
+      font-weight: bold;
+    }
+
+    .popover-title button {
+      width: 30px;
+      height: 28px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    .popover-title button:hover {
+      background: var(--status-text);
+      color: var(--status);
+    }
+
+    .popover p {
+      margin: 0;
+      padding: 10px 12px 12px;
+      color: #ececec;
+      font-size: 13px;
+    }
+
+    /* Terminal: earlier lines, small and fading upwards; who is on the line; and the line being typed,
+       as large as it can be on two lines */
+    .terminal {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(120px, 22%, 240px);
+      gap: 20px;
+      min-height: 0;
+      padding: 12px 22px 18px 28px;
+      border-top: 1px solid transparent;
+      background-color: var(--console);
+      box-shadow: inset 0 0 40px 14px #000, inset 0 6px 14px rgba(0, 0, 0, 0.9);
+      color: var(--console-text);
     }
 
     .transcript {
+      position: relative;
       display: flex;
       flex-direction: column;
       min-width: 0;
       min-height: 0;
-      padding: 0 16px 10px;
     }
 
     .log {
@@ -262,190 +968,377 @@
       flex-direction: column;
       justify-content: flex-end;
       overflow: hidden;
-      -webkit-mask: linear-gradient(to bottom, transparent, #000 45%);
-      mask: linear-gradient(to bottom, transparent, #000 45%);
+      font-size: 13px;
+      line-height: 1.45;
+      letter-spacing: 0.03em;
+      -webkit-mask: linear-gradient(to top, #000 50%, transparent);
+      mask: linear-gradient(to top, #000 50%, transparent);
     }
 
-    /* Each line opens from zero height, so the ones above glide up instead of jumping. */
     .line {
       flex: none;
-      display: grid;
-      grid-template-rows: 1fr;
-      color: #a35a5c;
-      transition: color 1.2s ease, grid-template-rows 0.5s var(--glide), opacity 0.4s ease;
-      animation: open 0.5s var(--glide);
-    }
-
-    .line > div {
-      min-height: 0;
-      overflow: hidden;
       overflow-wrap: anywhere;
+      color: var(--console-text);
     }
 
-    .line:last-child {
-      color: var(--red-text);
-      text-shadow: 0 0 10px var(--glow);
+    /* Who is on the line, with a rule to the edge */
+    .speaker {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 14px;
+      margin: 10px 0 6px;
+      font-size: 11px;
+      line-height: 14px;
+      letter-spacing: 0.32em;
+      text-transform: uppercase;
+      opacity: 0.85;
     }
 
-    .line.closing {
-      grid-template-rows: 0fr;
-      opacity: 0;
+    .speaker::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(to right, currentColor, transparent);
+      opacity: 0.35;
     }
 
-    .line i {
-      font-style: normal;
-      animation: letter 0.45s ease-out both;
-    }
-
-    .dots b {
+    /* Block cursor behind the text being typed. The message line keeps its cursor between lines, and it
+       blinks whenever no letters are coming in. */
+    .typing::after,
+    .message::after {
+      content: "";
       display: inline-block;
-      width: 5px;
-      height: 5px;
-      margin-right: 6px;
-      border-radius: 50%;
+      width: 0.55em;
+      height: 0.8em;
+      margin-left: 0.12em;
       background: currentColor;
-      animation: dot 1.3s ease-in-out infinite;
+      vertical-align: -0.06em;
     }
 
-    .dots b:nth-child(2) { animation-delay: 0.16s; }
-    .dots b:nth-child(3) { animation-delay: 0.32s; }
+    .message:not(.typing)::after {
+      animation: blink 1.06s steps(1) infinite;
+    }
 
+    @media (prefers-reduced-motion: reduce) {
+      .message:not(.typing)::after {
+        animation: none;
+      }
+    }
+
+    /* Room for two lines of the current size, so the speaker's name doesn't move while it types */
     .prompt {
       flex: none;
-      display: flex;
-      gap: 8px;
-      margin-top: 6px;
-      opacity: 0.35;
-      transition: opacity 1s ease;
+      height: calc(var(--size, 48px) * 1.08 * 2);
+      margin: 0;
+    }
+
+    /* With a faint glow of its own colour, as on a screen */
+    .message {
+      font-size: var(--size, 48px);
+      font-weight: 600;
+      line-height: 1.08;
+      letter-spacing: 0.02em;
+      overflow-wrap: anywhere;
+      text-shadow: 0 0 0.3em color-mix(in srgb, currentColor 40%, transparent);
+    }
+
+    /* Measures lines to pick their size */
+    .probe {
+      position: absolute;
+      left: -10000px;
+      top: 0;
+      visibility: hidden;
+    }
+
+    /* Once the story is over, the line takes commands, in white. */
+    .entry {
+      display: none;
+      gap: 0.4em;
+      color: #fff;
+      font-size: clamp(20px, 3.4vw, 30px);
+      font-weight: 600;
+      line-height: 1.2;
+      letter-spacing: 0.02em;
     }
 
     .prompt.ready {
+      height: auto;
+    }
+
+    .prompt.ready .entry {
+      display: flex;
+    }
+
+    .prompt.ready .message {
+      display: none;
+    }
+
+    .input-box {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* The rest of the suggested command, in line with the typed text */
+    .completion {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      color: var(--console-text);
+      opacity: 0.5;
+      white-space: pre;
+      pointer-events: none;
+    }
+
+    .completion span {
+      visibility: hidden;
+    }
+
+    /* Grey, like the caret */
+    .entry input::placeholder {
+      color: #a5a5a5;
       opacity: 1;
     }
 
-    .prompt input {
-      flex: 1;
-      min-width: 0;
+    .entry input {
+      display: block;
+      position: relative;
+      width: 100%;
+      height: 1.2em;
       padding: 0;
-      border: 0;
-      outline: 0;
+      border: none;
+      outline: none;
       background: none;
       color: inherit;
       font: inherit;
-      caret-color: var(--red-text);
+      letter-spacing: inherit;
+      caret-color: currentColor;
     }
 
-    /* Details of the selected system */
-    .readout {
-      min-width: 0;
-      margin: 14px 0;
-      padding: 0 16px;
-      border-left: 1px solid rgba(236, 106, 109, 0.2);
-      overflow: hidden auto;
-      transition: opacity 0.22s ease, transform 0.35s var(--glide);
+    /* The augur speaks in the terminal's own colour, command in gold, which is lighter, so the two are
+       easy to tell apart. The terminal's own name is white, like the command line. */
+    [data-speaker="command"] {
+      color: #f5c56b;
     }
 
-    .readout.changing {
+    [data-speaker="terminal"] .speaker {
+      color: #fff;
+    }
+
+    /* Inquisition symbol with a warning; appears once the storm has been located */
+    .status {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      text-align: center;
+      color: var(--console-text);
       opacity: 0;
-      transform: translateX(10px);
+      transition: opacity 0.8s ease;
     }
 
-    .readout h2 {
-      margin: 0 0 4px;
-      padding: 0;
-      border: 0;
-      color: var(--red-text);
-      font-size: 15px;
-      font-weight: 600;
+    .status.danger {
+      opacity: 1;
+      transition-duration: 0.25s;
     }
 
-    .readout p {
-      margin: 0;
-      color: var(--text-soft);
+    .status img {
+      height: clamp(56px, 14vh, 104px);
+    }
+
+    .status div {
+      min-height: 1.5em;
       font-size: 12px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .status.danger div {
+      animation: alert 1.6s ease-in-out infinite;
     }
 
     /* Intro */
     .intro {
       position: absolute;
       inset: 0;
-      z-index: 5;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 18px;
+      gap: 20px;
+      /* The console's colour and vignette (.terminal), scaled up for the whole window */
+      background-color: var(--console);
+      box-shadow: inset 0 0 220px 30px #000, inset 0 6px 14px rgba(0, 0, 0, 0.9);
+      overflow: hidden;
       pointer-events: none;
-      transition: opacity 0.9s ease, transform 1.2s var(--glide);
     }
 
+    /* Once the link is up, the screen collapses into a bright line, which the map then opens out of. */
     .online .intro {
-      opacity: 0;
-      transform: scale(1.25);
+      animation: power-off 0.35s ease-in forwards;
     }
 
     .intro img {
-      height: 100px;
-      animation: arrive 2.2s var(--glide) both, pulse 4s 2.2s ease-in-out infinite;
+      height: clamp(70px, 15vh, 104px);
+      animation: appear 2s ease both;
     }
 
+    /* Lettered like the link below it, a little larger */
     .hail {
-      min-height: 1.6em;
-      letter-spacing: 0.14em;
-    }
-
-    .hail i {
-      font-style: normal;
-      animation: letter 0.6s ease-out both;
-    }
-
-    .link {
-      width: min(50%, 340px);
-      height: 2px;
-      border-radius: 1px;
-      background: rgba(236, 106, 109, 0.16);
-      overflow: hidden;
       opacity: 0;
-      transition: opacity 0.6s ease;
+      padding-left: 0.3em; /* the letter spacing adds room on the right */
+      color: var(--console-text);
+      font-size: 16px;
+      line-height: 1.2;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      text-shadow: 0 0 4px rgba(236, 106, 109, 0.6);
+      transition: opacity 0.5s ease;
     }
 
-    .link::before {
-      content: "";
-      display: block;
-      height: 100%;
-      background: linear-gradient(to right, var(--crimson), var(--red-text));
-      box-shadow: 0 0 10px var(--red-text);
-      transform: scaleX(0);
-      transform-origin: left;
-      transition: transform 2.2s cubic-bezier(0.65, 0, 0.35, 1);
-    }
-
-    .link.active {
+    /* The hail flashes in, then again softly every 9 seconds until it is answered. */
+    .hail.shown {
       opacity: 1;
+      animation: flash-in 2s ease-out, reminder 9s ease-out 7s infinite;
     }
 
-    .link.active::before {
-      transform: none;
+    /* Establishing the link: the words are typed, then the cells fill one by one. It takes up its space
+       from the start, so that nothing moves when it appears. */
+    .link {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      height: 40px;
+      color: var(--console-text);
+      font-size: 13px;
+      line-height: 1.2;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      text-shadow: 0 0 4px rgba(236, 106, 109, 0.6);
+      visibility: hidden;
     }
 
-    @keyframes breathe { to { transform: scale(1.05); filter: brightness(1.18); } }
-    @keyframes spin { to { transform: rotate(1turn); } }
-    @keyframes ripple { from { opacity: 0.8; scale: 1; } to { opacity: 0; scale: 4.2; } }
-    @keyframes sweep { 0% { transform: translateY(-100%); } 70%, 100% { transform: translateY(100%); } }
-    @keyframes open { from { grid-template-rows: 0fr; } }
-    @keyframes letter { from { opacity: 0; filter: blur(3px); } }
-    @keyframes dot { 0%, 60%, 100% { opacity: 0.25; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
-    @keyframes arrive { from { opacity: 0; transform: translateY(14px) scale(0.92); filter: blur(8px); } }
-    @keyframes pulse { 50% { filter: drop-shadow(0 0 18px var(--glow)); } }
+    .connecting .link {
+      visibility: visible;
+    }
 
-    @media (prefers-reduced-motion: reduce) {
-      *,
-      *::before,
-      *::after {
-        animation-duration: 1ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 1ms !important;
+    .link > div:first-child {
+      min-height: 1.2em;
+      padding-left: 0.3em; /* the letter spacing adds room on the right */
+    }
+
+    .cells {
+      display: flex;
+      gap: 4px;
+    }
+
+    .cells i {
+      width: 14px;
+      height: 8px;
+      background: rgba(180, 38, 42, 0.22);
+    }
+
+    .cells i.on {
+      background: var(--crimson-hover);
+      box-shadow: 0 0 6px var(--crimson-hover);
+    }
+
+    /* Takes up its space from the start, so that nothing moves when it appears */
+    .answer {
+      padding: 10px 30px 10px 34px; /* the letter spacing adds room on the right */
+      border: 1px solid var(--crimson);
+      background: rgba(180, 38, 42, 0.15);
+      color: var(--console-text);
+      font: 600 15px var(--terminal-font);
+      letter-spacing: 0.34em;
+      text-transform: uppercase;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: opacity 0.4s ease, background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .answer:disabled {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .answer:hover,
+    .answer:focus-visible {
+      outline: none;
+      background: var(--crimson);
+      color: #fff;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+
+    @keyframes spin {
+      to { transform: rotate(1turn); }
+    }
+
+    @keyframes ping {
+      from { opacity: 1; scale: 1; }
+      to { opacity: 0; scale: 4.5; }
+    }
+
+    @keyframes flash-in {
+      from { opacity: 0; }
+      15% {
+        opacity: 1;
+        color: #fff;
+        text-shadow: 0 0 6px var(--red-text), 0 0 22px var(--crimson-hover);
+        scale: 1.12;
       }
+    }
+
+    @keyframes reminder {
+      4% {
+        color: #ffd9d9;
+        text-shadow: 0 0 5px var(--red-text), 0 0 16px var(--crimson-hover);
+        scale: 1.04;
+      }
+      16% { scale: 1; }
+      16%, to {
+        color: var(--console-text);
+        text-shadow: 0 0 4px rgba(236, 106, 109, 0.6);
+      }
+    }
+
+    @keyframes alarm {
+      from { opacity: 0; }
+      10% {
+        opacity: 1;
+        color: #fff;
+        text-shadow: 0 0 8px var(--red-text), 0 0 30px var(--crimson-hover);
+        scale: 1.12;
+      }
+      35%, 60% { opacity: 1; scale: 1; }
+      to { opacity: 0; }
+    }
+
+    @keyframes flare {
+      from { opacity: 0; scale: 0.1; }
+      12% { opacity: 1; scale: 0.8; }
+      to { opacity: 0; scale: 1.3; }
+    }
+
+    @keyframes wave {
+      from { opacity: 1; scale: 0.05; }
+      50% { opacity: 0.6; }
+      to { opacity: 0; scale: 1; }
+    }
+
+    @keyframes alert {
+      50% { opacity: 0.65; }
+    }
+
+    @keyframes appear {
+      from { opacity: 0; }
     }
   </style>
 </head>
@@ -453,206 +1346,1429 @@
   <div class="screen">
     <div class="map" id="map">
       <div class="sector" id="sector">
-        <div class="drift" id="drift">
-          <div class="nebula"></div>
-          <div class="storm"></div>
-          <!-- Coordinates are the stars' positions, with x scaled by 1.78. -->
-          <svg class="routes" viewBox="0 0 178 100" aria-hidden="true">
-            <path pathLength="1" style="--i: 0" d="M99.3 24.4Q111 23 115.3 36.4" />
-            <path pathLength="1" style="--i: 1" d="M110 55.4Q119 48 115.3 36.4" />
-            <path pathLength="1" style="--i: 2" d="M75.3 54.4Q97 54 115.3 36.4" />
-            <path pathLength="1" style="--i: 3" d="M60.2 18.4Q90 9 115.3 36.4" />
-            <path pathLength="1" style="--i: 4" d="M49.5 64.4Q86 74 115.3 36.4" />
-          </svg>
-          <button class="star threat" style="--x: 64.8%; --y: 36.4%"><span>Cyrene</span></button>
-          <button class="star" style="--x: 55.8%; --y: 24.4%"><span>Meridian</span></button>
-          <button class="star" style="--x: 33.8%; --y: 18.4%"><span>Aurelia</span></button>
-          <button class="star" style="--x: 61.8%; --y: 55.4%"><span>Typhon</span></button>
-          <button class="star" style="--x: 27.8%; --y: 64.4%"><span>Judgement of Carrion</span></button>
-          <button class="star" style="--x: 42.3%; --y: 54.4%"><span>Calderis</span></button>
-        </div>
+        <div class="nebula"></div>
+        <div class="storm"><i style="--n: 1"></i><i style="--n: 2"></i><i style="--n: 3"></i><i style="--n: 4"></i><i style="--n: 5"></i><i style="--n: 6"></i></div>
+        <div class="burst wave"></div>
+        <div class="burst flare"></div>
       </div>
-      <div class="sweep"></div>
+      <div class="target" id="target">
+        <div class="target-row"></div>
+        <div class="target-column"></div>
+        <div class="target-box"></div>
+        <div class="target-label" id="target-label"></div>
+      </div>
+      <div class="sector">
+        <div class="fleet" id="fleet"></div>
+        <button class="star" style="--x: 64.8%; --y: 36.4%; --light: #b8553f; --shade: #4d1711"><span>Cyrene</span></button>
+        <button class="star" style="--x: 55.8%; --y: 24.4%; --light: #a98d6d; --shade: #4a382a"><span>Meridian</span></button>
+        <button class="star" style="--x: 33.8%; --y: 18.4%; --light: #bccfd9; --shade: #587c92"><span>Aurelia</span></button>
+        <button class="star" style="--x: 61.8%; --y: 55.4%; --light: #748f5d; --shade: #2c3f26"><span>Typhon</span></button>
+        <!-- data-status: how a planet stands before the storm reaches it, stable if left out -->
+        <!-- The space hulk: a wreck, drawn as a grey arrowhead instead of a globe -->
+        <button class="star low hulk" data-status="warning" style="--x: 27.8%; --y: 64.4%"><span>Judgement of Carrion</span><svg class="wreck" viewBox="0 0 20 20" aria-hidden="true">
+            <defs><linearGradient id="wreck-light" x1="0" y1="0" x2="1" y2="1" gradientTransform="rotate(-45 0.5 0.5)"><stop offset="0.2" stop-color="#c3bfc8" /><stop offset="1" stop-color="#4e4a55" /></linearGradient></defs>
+            <path class="edge" d="M10 1 L17.5 17.5 L10 14 L2.5 17.5 Z" />
+            <path class="hull" d="M10 1 L17.5 17.5 L10 14 L2.5 17.5 Z" />
+            <path class="mark" d="M7.4 13.6 L10 8.4 L12.6 13.6" />
+          </svg></button>
+        <button class="star" style="--x: 42.3%; --y: 54.4%; --light: #c6a66e; --shade: #6b4e27"><span>Calderis</span></button>
+      </div>
+      <div class="alarm" id="alarm" aria-hidden="true"></div>
+      <div class="hud" aria-hidden="true">
+        <div class="ruler-x"></div>
+        <div class="ruler-y" id="ruler-y"></div>
+        <div class="coordinates" id="coordinates"></div>
+        <div class="seed" id="seed"></div>
+      </div>
+      <div class="contact" id="contact" aria-hidden="true"></div>
+      <div class="popover" id="popover" role="dialog" aria-labelledby="planet-name" hidden>
+        <div class="popover-title">
+          <span id="planet-name"></span>
+          <button id="close-popover" aria-label="Close">&times;</button>
+        </div>
+        <p id="planet-details"></p>
+      </div>
     </div>
 
-    <div class="terminal">
+    <div class="terminal" id="band" data-speaker="augur">
       <div class="transcript">
         <div class="log" id="log" role="log"></div>
+        <div class="speaker" id="speaker"></div>
         <form class="prompt" id="prompt">
-          <span>&gt;</span>
-          <input id="command" type="text" aria-label="Terminal command" autocomplete="off" spellcheck="false" disabled />
+          <div class="message" id="message"></div>
+          <div class="entry">
+            <span>&gt;</span>
+            <div class="input-box">
+              <div class="completion" id="completion" aria-hidden="true"></div>
+              <input id="command" type="text" placeholder="Type help for commands" aria-label="Terminal command" autocomplete="off" spellcheck="false" disabled />
+            </div>
+          </div>
         </form>
+        <div class="message probe" id="probe" aria-hidden="true"></div>
       </div>
-      <div class="readout" id="readout" aria-live="polite">
-        <h2></h2>
-        <p></p>
+      <div class="status" id="warning">
+        <img src="inquisition.webp" alt="" />
+        <div id="status" role="status"></div>
       </div>
     </div>
   </div>
 
-  <div class="intro">
-    <img src="acqulia.webp" alt="" />
-    <div class="hail" id="hail"></div>
-    <div class="link" id="link"></div>
+  <div class="intro" id="intro">
+    <img src="inquisition.webp" alt="" />
+    <div class="hail" id="hail">Priority Hail</div>
+    <div class="link">
+      <div id="link-text"></div>
+      <div class="cells" id="cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <button class="answer" id="answer" disabled>Answer</button>
   </div>
+
+  <div class="fx" aria-hidden="true"></div>
 
   <script>
     const $ = (id) => document.getElementById(id);
-    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    // Skipping the story starts a new scene, and anything still waiting in the old one stops where it is.
+    let scene = 0;
+    const sleep = (ms) => {
+      const now = scene;
+      return new Promise((resolve) => setTimeout(() => now === scene && resolve(), ms));
+    };
 
+    // Sentence case; the Warp, peoples and factions are names.
     const starData = {
-      "Aurelia": "Frozen world. Last recorded location of the Space Hulk 'Judgement of Carrion'.",
+      "Aurelia": "Frozen world. Last recorded location of the space hulk 'Judgement of Carrion'.",
       "Typhon": "Jungle-covered death world with Eldar ruins.",
       "Cyrene": "Warp activity increasing, Warp storm imminent.", // Exterminatus target. Nothing remains but ash.
       "Calderis": "Desert world and training ground for Blood Ravens.",
       "Judgement of Carrion": "A derelict shipwreck infested with Tyranids. Warp activity detected, incursion threat rising.",
-      "Meridian": "Key Forge World. Strategic industry center of the sector."
+      "Meridian": "Key forge world. Strategic industry center of the sector."
     };
 
-    const validCommands = ["help", "status", "deploy", "shutdown"];
-
-    // "..." is a pause in the conversation.
-    const storyLines = [
-      "Warp Anomalies detected.",
-      "...",
-      "Warp storm imminent.",
-      "...",
-      "Threat of Warp incursions?",
-      "...",
-      "Guaranteed.",
-      "...",
-      "Recommend course of action.",
-      "...",
-      "...",
-      "Dispatch Deathwatch?",
-      "...",
-      "Negative. Assets already deployed.",
-      "...",
-      "Request Imperial fleet?",
-      "...",
-      "Negative. Incursion priority too low.",
-      "...",
-      "Requesting tactical analysis.",
-      "...",
-      "Analysis complete.",
-      "...",
-      "Xenos, Heretics and Traitors detected in the sector.",
-      "...",
-      "...",
-      "Redirect the enemy into incursion?",
-      "...",
-      "Feasible.",
-      "...",
-      "Confirmed. Redirection in progress."
+    /* The conversation. The augur watches the sector and command decides. "..." is a pause before the
+       next speaker. `during` runs as the line starts, `after` once it has been typed. A line takes as long
+       as typing it at `delay` per letter and then holding it for `hold`, in milliseconds. Its letters come
+       in at TYPE_SPEED all the same, and the cursor blinks through the rest of the time. Only a line with
+       its own `delay` is typed at that pace, like the dots that draw the targeting. */
+    const DOT = 1000;
+    const GRID_DOT = 700; // each dot draws a part of the targeting
+    const TYPE_SPEED = 30;
+    const story = [
+      { speaker: "augur", text: "Warp anomalies detected.", after: () => raiseBeacon(stars[0]) },
+      { speaker: "augur", text: "...", during: () => setStorm(0.25) },
+      { speaker: "augur", text: "...", delay: GRID_DOT, hold: 500, during: () => target(stars[0]) },
+      { speaker: "augur", text: "Warp storm imminent.", during: () => warn("Warp storm imminent"), hold: 2000 },
+      { speaker: "command", text: "..." },
+      { speaker: "command", text: "Threat of Warp incursions?" },
+      { speaker: "augur", text: "..." },
+      { speaker: "augur", text: "Confirmed.", after: () => erupt(0.75), hold: 3000 },
+      { speaker: "command", text: "..." },
+      { speaker: "command", text: "Recommend course of action." },
+      { speaker: "augur", text: "..." },
+      { speaker: "augur", text: "..." },
+      { speaker: "augur", text: "Dispatch Deathwatch?" },
+      { speaker: "command", text: "..." },
+      { speaker: "command", text: "Negative. Assets already deployed." },
+      { speaker: "augur", text: "..." },
+      { speaker: "augur", text: "Request Imperial fleet?" },
+      { speaker: "command", text: "..." },
+      { speaker: "command", text: "Negative. Incursion priority too low.", hold: 2400 },
+      { speaker: "command", text: "..." },
+      { speaker: "command", text: "Requesting tactical analysis.", hold: 2400 },
+      { speaker: "augur", text: "..." },
+      { speaker: "augur", text: "Analysis complete." },
+      { speaker: "augur", text: "..." },
+      // Pull back to the whole sector, then return to Cyrene for the plan.
+      { speaker: "augur", text: "Xenos, heretics and traitors detected in the sector.", during: () => { show(null); identify(); }, hold: 3000 },
+      { speaker: "command", text: "..." },
+      { speaker: "command", text: "..." },
+      { speaker: "command", text: "Redirect the enemy into incursion?", during: () => show(stars[0], 0.85), hold: 2400 },
+      { speaker: "augur", text: "..." },
+      { speaker: "augur", text: "Feasible." },
+      { speaker: "command", text: "..." },
+      { speaker: "command", text: "Confirmed. Redirection in progress.", during: () => show(stars[0], 1), after: () => erupt(1) }
     ];
 
-    /** Type text into an element; each letter fades in on its own. */
+    /** Print text one character at a time behind a block cursor, which stays lit while letters come in
+        quickly and blinks through slow ones. */
     async function type(element, text, delay) {
+      element.classList.toggle("typing", delay < 300);
       for (const letter of text) {
-        const span = document.createElement("i");
-        span.textContent = letter;
-        element.append(span);
+        element.textContent += letter;
         await sleep(delay);
+      }
+      element.classList.remove("typing");
+    }
+
+    const SPEAKERS = { augur: "Augur", command: "Command", terminal: "Terminal" };
+
+    /** Show who is on the line: their name over it, and their colour. */
+    function setSpeaker(speaker) {
+      $("band").dataset.speaker = speaker;
+      $("speaker").textContent = SPEAKERS[speaker];
+    }
+
+    // Each line is as large as it can be while it fits on two lines.
+    const MIN_SIZE = 20;
+    const MAX_SIZE = 52;
+    const LINE_HEIGHT = 1.08;
+    let shown = ""; // the whole of the line being typed
+
+    function fit(text) {
+      shown = text;
+      const probe = $("probe");
+      probe.style.width = `${$("prompt").clientWidth}px`;
+      probe.textContent = text; // its cursor leaves room for the real one
+      let size = Math.floor(Math.min(MAX_SIZE, Math.max(MIN_SIZE, $("band").clientHeight * 0.2)));
+      for (; size > MIN_SIZE; size -= 2) {
+        probe.style.fontSize = `${size}px`;
+        if (probe.offsetHeight <= size * LINE_HEIGHT * 2 + 1) break;
+      }
+      $("prompt").style.setProperty("--size", `${size}px`);
+    }
+
+    addEventListener("resize", () => fit(shown));
+
+    /** Flash a warning over the map and bring up the Inquisition symbol with it. The symbol stays until the end of the story. */
+    async function warn(text) {
+      $("alarm").textContent = text;
+      $("alarm").classList.add("flash");
+      $("status").textContent = "";
+      $("warning").classList.add("danger");
+      await type($("status"), text, 35);
+    }
+
+    /** The size of the warp storm, from 0 to 1. */
+    function setStorm(size) {
+      $("map").style.setProperty("--storm", size);
+    }
+
+    /** The planet sends out a signal, turns red, and then the storm starts to gather. */
+    async function raiseBeacon(star) {
+      star.classList.add("beacon");
+      await sleep(1600);
+      star.classList.add("threat");
+      await sleep(2000);
+      setStorm(0.12);
+      await sleep(1200);
+      star.classList.remove("beacon");
+    }
+
+    /* The sector after the war for Aurelia. Each faction has a colour, the ships it sends and what the
+       augur calls them. Blood Ravens are bone with a red glow, so that they don't look like Chaos. The
+       Imperium's two forces are allies, and so are Chaos and the guardsmen who turned to it; everyone
+       else fights everyone. How they behave:
+         warps   how often its ships cross the sector through the warp, if they ever do
+         churn   how likely its ships are to come, go and be destroyed (1 if not given)
+         lands   its ships go down to the planets
+         elusive its ships come and go in silence, never through the warp
+         late    it comes only with the warp incursion */
+    const FACTIONS = {
+      guard: { colour: "#f0d264", name: "Imperial Guard", side: "imperium", warps: 1, ships: [["Lunar-class cruiser", "Imperium"], ["Dauntless light cruiser", "Imperium"], ["Sword-class frigate", "Imperium"]] },
+      ravens: { colour: "#efe4cf", glow: "#e0303c", name: "Blood Ravens", side: "imperium", warps: 1, ships: [["Strike cruiser", "Space Marines"], ["Gladius frigate", "Space Marines"], ["Battle barge", "Space Marines"]] },
+      chaos: { colour: "#ff4848", name: "Chaos", side: "chaos", warps: 1, ships: [["Traitor strike cruiser", "Traitors"], ["Murder-class cruiser", "Traitors"], ["Iconoclast destroyer", "Traitors"]] },
+      renegades: { colour: "#ff5fb4", name: "Renegade Guard", side: "chaos", warps: 3, churn: 3, ships: [["Renegade Lunar-class cruiser", "Heretics"], ["Apostate Dauntless cruiser", "Heretics"], ["Turncoat Sword frigate", "Heretics"]] },
+      orks: { colour: "#8fd630", name: "Orks", warps: 3, churn: 3, lands: true, ships: [["Kill Kroozer", "Xenos"], ["Onslaught attack ship", "Xenos"], ["Brute ram ship", "Xenos"]] },
+      tyranids: { colour: "#b866ff", name: "Tyranids", lands: true, ships: [["Hive ship", "Xenos"], ["Kraken swarm", "Xenos"], ["Vanguard drone ship", "Xenos"]] },
+      necrons: { colour: "#2ff5c8", name: "Necrons", lands: true, late: true, ships: [["Tomb ship", "Xenos"]] },
+      eldar: { colour: "#5ab4ff", name: "Eldar", churn: 2, elusive: true, ships: [["Corsair cruiser", "Xenos"], ["Hellebore frigate", "Xenos"], ["Aconite frigate", "Xenos"]] },
+      tau: { colour: "#ff9f43", name: "Tau", ships: [["Warden gunship", "Xenos"], ["Castellan escort", "Xenos"], ["Orca transport", "Xenos"]] }
+    };
+    const churn = (slot) => FACTIONS[slot.faction].churn ?? 1;
+    const hostile = (a, b) => a !== b && !(FACTIONS[a].side && FACTIONS[a].side === FACTIONS[b].side);
+    // The Imperium's own ships are known from the start; the rest stay unidentified until the augur has
+    // analysed them.
+    const allied = (faction) => FACTIONS[faction].side === "imperium";
+
+    /* Where the forces can be. Around each planet its holders keep close in, as nothing there is in
+       conflict with them but the groups further out: each of those is one faction, or allies together.
+       At Cyrene the holders and the nearest group will be taken by the storm, and more wait beyond
+       where it will reach. Chaos holds Aurelia mostly through the guardsmen who turned to it. */
+    const PLANETS = {
+      "Meridian": { holders: { guard: 3, ravens: 2 }, groups: [{ orks: 4 }, { chaos: 1, renegades: 3 }, { tyranids: 1 }] },
+      "Typhon": { holders: { guard: 3 }, groups: [{ orks: 4 }, { eldar: 3 }, { renegades: 1 }, { tyranids: 1 }] },
+      "Calderis": { holders: { ravens: 2, guard: 1 }, groups: [{ orks: 4 }, { chaos: 1, renegades: 2 }, { tyranids: 1 }] },
+      "Aurelia": { holders: { chaos: 2, renegades: 5 }, groups: [{ orks: 1 }] },
+      "Judgement of Carrion": { holders: { tyranids: 5 }, groups: [{ necrons: 1 }, { orks: 1 }] },
+      "Cyrene": { holders: { chaos: 2, renegades: 2 }, groups: [{ orks: 2 }], beyond: [{ chaos: 1, renegades: 3 }, { orks: 2 }, { ravens: 2 }] }
+    };
+
+    // Out in the dead space: Ork parties and Tyranid swarms, one pair of them fighting. Eldar and Necrons
+    // never come out here, and the Tau only as a single ship scouting near Cyrene (placed on its own).
+    const DEEP = [[{ orks: 3 }], [{ orks: 3 }, { tyranids: 1 }], [{ orks: 2 }], [{ tyranids: 2 }]];
+
+    // There are more places than ships for some: these many of them are on the map at once, at least
+    // the first number and at most the second, the Tyranids counted round the hulk and elsewhere apart.
+    const LIMITS = [
+      { faction: "chaos", count: [2, 4] },
+      { faction: "eldar", count: [1, 2] },
+      { faction: "tyranids", site: "Judgement of Carrion", count: [2, 5] },
+      { faction: "tyranids", count: [1, 2] },
+      { faction: "necrons", count: [1, 1] },
+      { faction: "tau", count: [1, 1] }
+    ];
+
+    /** Numbers from 0 to 1 that come out the same every time for the same seed (mulberry32). */
+    function seeded(seed) {
+      return () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const SEED = 2026; // the same sector on every visit, for now
+    const layout = seeded(SEED); // where the ships can be
+    const chance = seeded(SEED + 1); // what they do
+    $("seed").textContent = `SEED ${SEED}`;
+
+    const pick = (list, random = chance) => list[Math.floor(random() * list.length)];
+
+    /** One of a list, the likelier the more `weight` it has. */
+    function pickWeighted(list, weight) {
+      let roll = chance() * list.reduce((sum, item) => sum + weight(item), 0);
+      return list.find((item) => (roll -= weight(item)) < 0) ?? list[list.length - 1];
+    }
+
+    function shuffled(list, random = chance) {
+      const copy = [...list];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    const shipList = (forces) => Object.entries(forces).flatMap(([faction, count]) => Array(count).fill(faction));
+    const placeOf = (star) => ["--x", "--y"].map((name) => parseFloat(star.style.getPropertyValue(name)));
+    const starNamed = (name) => [...document.querySelectorAll(".star")].find((button) => button.textContent.trim() === name);
+    const CYRENE = placeOf(starNamed("Cyrene"));
+
+    const mapSize = () => [$("sector").offsetWidth, $("sector").offsetHeight];
+
+    // The storm is 21% of the sector wide, or 37.38% of its height if that is less (.storm), its outer
+    // ring 96% of that (.storm i), and it is drawn at 0.45 + 0.55 times its size. Each time it bursts it
+    // destroys every ship within 95% of that ring, and none come back there. Its reach is in pixels on
+    // the map as it is drawn, as the storm stays round while the map stretches.
+    const reachOf = (size, [width, height] = mapSize()) => 0.95 * 0.48 * Math.min(0.21 * width, 0.3738 * height) * (0.45 + 0.55 * size);
+    let burst = null; // the largest size the storm has burst to
+
+    // The places are worked out in pixels on a map of this size, the size of the launcher's, and the
+    // ships then keep their places in percent of the sector at any size.
+    const PLAN = [900, 555];
+    const STORM_ON_PLAN = reachOf(1, PLAN);
+
+    // The planets on the plan, each with the room it needs and the box of its leader line and name,
+    // which go up and to the right of it, or down and to the right if it is `low`.
+    const planets = [...document.querySelectorAll(".star")].map((star) => {
+      const name = star.textContent.trim();
+      const [x, y] = placeOf(star).map((percent, i) => (percent / 100) * PLAN[i]);
+      const low = star.classList.contains("low");
+      const label = { left: x + 2, right: x + 31 + name.length * 8.6, top: low ? y + 2 : y - 34, bottom: low ? y + 35 : y - 2 };
+      return { name, x, y, low, label, room: star.classList.contains("hulk") ? 20 : 16 };
+    });
+    const cyrene = planets.find((planet) => planet.name === "Cyrene");
+    const beyondStorm = ([x, y], margin) => Math.hypot(x - cyrene.x, y - cyrene.y) > STORM_ON_PLAN + margin;
+
+    // Round a planet, its name leaves three quarters of the way free: clockwise from east on the screen,
+    // or from south if the name is below.
+    const ARC = 1.5 * Math.PI;
+    const arcStart = (planet) => (planet.low ? Math.PI / 2 : 0);
+
+    // Every place a ship can be: where, which faction, and which way it leans. A place holds its `ship`
+    // while there is one, and is `busy` while that ship is in a fight.
+    const slots = [];
+    const taken = []; // the places used so far, on the plan
+    const middles = []; // the middles of the groups so far
+
+    /** Whether a ship fits here on the plan: on the map, clear of the planets, their names and other ships. */
+    function roomAt(x, y) {
+      if (x < 70 || x > PLAN[0] - 40 || y < 45 || y > PLAN[1] - 30) return false;
+      for (const { x: px, y: py, room, label } of planets) {
+        if (Math.hypot(x - px, y - py) < room) return false;
+        if (x > label.left - 6 && x < label.right + 6 && y > label.top - 6 && y < label.bottom + 6) return false;
+      }
+      return taken.every(([tx, ty]) => Math.hypot(x - tx, y - ty) >= 13);
+    }
+
+    /** Make a place for a ship within `spread` pixels of a point on the plan, a little further if there is no room. */
+    function addSlot(site, faction, [cx, cy], spread) {
+      for (let attempt = 0; attempt < 400; attempt++) {
+        const reach = spread + attempt / 40;
+        const distance = reach * Math.sqrt(layout()); // evenly over the circle
+        const angle = 2 * Math.PI * layout();
+        const x = cx + distance * Math.cos(angle);
+        const y = cy + distance * Math.sin(angle);
+        if (!roomAt(x, y)) continue;
+        taken.push([x, y]);
+        const slot = { site, faction, x: +((x / PLAN[0]) * 100).toFixed(2), y: +((y / PLAN[1]) * 100).toFixed(2) };
+        slots.push(slot);
+        return slot;
+      }
+      return null;
+    }
+
+    /** A tight group round a point, allies mixed in together. */
+    function addGroup(site, forces, middle) {
+      middles.push(middle);
+      const ships = shuffled(shipList(forces), layout);
+      for (const faction of ships) addSlot(site, faction, middle, 6 + 5 * Math.sqrt(ships.length));
+    }
+
+    /** The holders, spread evenly round their planet close in, each faction together. They are its
+        garrison: always there unless destroyed, and the first to come back. */
+    function addHolders(planet, forces) {
+      const ships = shipList(forces);
+      ships.forEach((faction, i) => {
+        const angle = arcStart(planet) + (ARC * (i + 0.5)) / ships.length + (layout() - 0.5) * 0.15;
+        const distance = planet.room + 8 + (layout() - 0.5) * 5;
+        const slot = addSlot(planet.name, faction, [planet.x + distance * Math.cos(angle), planet.y + distance * Math.sin(angle)], 2);
+        if (slot) slot.holder = true;
+      });
+    }
+
+    // How many ships each faction has in all, so that the rarest can be given the safest places
+    const totals = {};
+    for (const forces of [...Object.values(PLANETS).flatMap(({ holders, groups, beyond = [] }) => [holders, ...groups, ...beyond]), ...DEEP.flat(), { tau: 1 }]) {
+      for (const [faction, count] of Object.entries(forces)) totals[faction] = (totals[faction] ?? 0) + count;
+    }
+    const rarity = (forces) => Math.min(...Object.keys(forces).map((faction) => totals[faction]));
+
+    /** Where a group goes round its planet: between `near` and `far` from it, in its own direction (a
+        span of angles along the free arc), clear of the other planets, groups and names, and of the
+        storm unless `stormy`. */
+    function middleFor(planet, near, far, [from, to], stormy) {
+      for (let attempt = 0; attempt < 500; attempt++) {
+        const anywhere = attempt > 250; // no room in its own direction
+        const angle = arcStart(planet) + (anywhere ? ARC * layout() : from + (to - from) * layout());
+        const distance = near + (far - near) * layout();
+        const middle = [planet.x + distance * Math.cos(angle), planet.y + distance * Math.sin(angle)];
+        const clear = planets.every((other) => other === planet || Math.hypot(middle[0] - other.x, middle[1] - other.y) > 70) &&
+          middles.every(([x, y]) => Math.hypot(middle[0] - x, middle[1] - y) > 34) && (stormy || beyondStorm(middle, 22)) && roomAt(...middle);
+        if (clear) return middle;
+      }
+      return null;
+    }
+
+    for (const [name, { holders, groups, beyond = [] }] of Object.entries(PLANETS)) {
+      const planet = planets.find((star) => star.name === name);
+      addHolders(planet, holders);
+      // Each group gets a direction of its own; the rarest get those furthest from the storm.
+      for (const [list, near, far] of [[groups, 42, 56], [beyond, 110, 135]]) {
+        const directions = list.map((_, j) => [(ARC * j) / list.length, (ARC * (j + 1)) / list.length]);
+        const towardsStorm = ([from, to]) => {
+          const angle = arcStart(planet) + (from + to) / 2;
+          return -Math.hypot(planet.x + near * Math.cos(angle) - cyrene.x, planet.y + near * Math.sin(angle) - cyrene.y);
+        };
+        directions.sort((a, b) => towardsStorm(a) - towardsStorm(b));
+        [...list].sort((a, b) => rarity(a) - rarity(b)).forEach((forces, j) => {
+          const middle = middleFor(planet, near, far, directions[j], planet === cyrene && list === groups);
+          if (middle) addGroup(name, forces, middle);
+        });
       }
     }
 
-    function addLine(text = "") {
+    // A single Tau ship scouting the dead space east of Cyrene, well away from everyone else; it settles
+    // for less room the longer it looks.
+    for (let attempt = 0; attempt < 600; attempt++) {
+      const angle = (layout() - 0.5) * 1.4; // within 40 degrees of east
+      const distance = 140 + 45 * layout();
+      const place = [cyrene.x + distance * Math.cos(angle), cyrene.y + distance * Math.sin(angle)];
+      const alone = taken.every(([x, y]) => Math.hypot(place[0] - x, place[1] - y) > 55 - attempt / 20) &&
+        planets.every((planet) => planet === cyrene || Math.hypot(place[0] - planet.x, place[1] - planet.y) > 80);
+      if (!alone || !roomAt(...place)) continue;
+      addSlot("dead space", "tau", place, 0);
+      break;
+    }
+
+    // The parties in the dead space keep away from the planets, from each other and from the storm.
+    DEEP.forEach((party, i) => {
+      for (let attempt = 0; attempt < 600; attempt++) {
+        const middle = [PLAN[0] * (0.1 + 0.8 * layout()), PLAN[1] * (0.14 + 0.74 * layout())];
+        const open = planets.every((planet) => Math.hypot(middle[0] - planet.x, middle[1] - planet.y) > 95 - attempt / 30) &&
+          beyondStorm(middle, 60) && taken.every(([x, y]) => Math.hypot(middle[0] - x, middle[1] - y) > 55 - attempt / 30);
+        if (!open || !roomAt(...middle)) continue;
+        const site = `dead space ${i + 1}`;
+        if (party.length === 1) addGroup(site, party[0], middle);
+        else {
+          // Two groups facing each other across the middle
+          const angle = 2 * Math.PI * layout();
+          const [dx, dy] = [16 * Math.cos(angle), 16 * Math.sin(angle)];
+          addGroup(site, party[0], [middle[0] - dx, middle[1] - dy]);
+          addGroup(site, party[1], [middle[0] + dx, middle[1] + dy]);
+        }
+        return;
+      }
+    });
+
+    // Each ship leans a little towards the nearest enemy.
+    for (const slot of slots) {
+      let nearest = null;
+      let best = Infinity;
+      for (const other of slots) {
+        const distance = Math.hypot((other.x - slot.x) * PLAN[0], (other.y - slot.y) * PLAN[1]);
+        if (hostile(slot.faction, other.faction) && distance < best) [nearest, best] = [other, distance];
+      }
+      const angle = nearest ? Math.atan2((nearest.y - slot.y) * PLAN[1], (nearest.x - slot.x) * PLAN[0]) : 2 * Math.PI * layout();
+      slot.dx = +(2 * Math.cos(angle)).toFixed(2);
+      slot.dy = +(2 * Math.sin(angle)).toFixed(2);
+    }
+
+    // The limit each place comes under, if any: the first that fits it.
+    for (const slot of slots) slot.limit = LIMITS.find((limit) => limit.faction === slot.faction && (!limit.site || limit.site === slot.site));
+
+    /** How far a place is from Cyrene, in pixels on the map as it is drawn now. */
+    function fromCyrene(place) {
+      const [width, height] = mapSize();
+      return Math.hypot(((place.x - CYRENE[0]) / 100) * width, ((place.y - CYRENE[1]) / 100) * height);
+    }
+
+    // Within the storm's reach, with 3 pixels to spare for a ship's drift
+    const inStorm = (place) => burst !== null && fromCyrene(place) < reachOf(burst) + 3;
+    const manned = () => slots.filter((slot) => slot.ship);
+    const idle = () => manned().filter((slot) => !slot.busy);
+    // Places a ship can come to: empty, not kept for a ship on its way there, and out of the storm
+    const free = () => slots.filter((slot) => !slot.ship && !slot.reserved && !inStorm(slot));
+    /** The share of the places left outside the storm that have a ship. */
+    const strength = () => manned().length / slots.filter((slot) => !inStorm(slot)).length;
+
+    /** Free places to fill so that `share` of the places left have ships: garrisons first, then the rest
+        in no order, though orks and renegades the likeliest, and never more of a faction than it may have. */
+    function reinforcements(share) {
+      const places = free();
+      const count = Math.round(share * (manned().length + places.length)) - manned().length;
+      // A random order in which each place's chance of coming early goes with its faction's churn
+      const order = places.map((slot) => [slot, -Math.log(1 - chance()) / churn(slot)]).sort((a, b) => a[1] - b[1]).map(([slot]) => slot)
+        .sort((a, b) => Boolean(b.holder) - Boolean(a.holder));
+      const chosen = [];
+      const coming = new Map(); // how many are coming under each limit
+      for (const slot of order) {
+        if (chosen.length >= count) break;
+        if (!arrived(slot.faction)) continue;
+        if (slot.limit) {
+          const total = countOf(slot.limit) + (coming.get(slot.limit) ?? 0);
+          if (total >= slot.limit.count[1]) continue;
+          coming.set(slot.limit, (coming.get(slot.limit) ?? 0) + 1);
+        }
+        chosen.push(slot);
+      }
+      return chosen;
+    }
+
+    /** Put a ship in a place: already `there`, quietly fading in, or warping in after `delay` seconds.
+        It is a ship of the place's faction, of any of its kinds unless it comes as a known `identity`. */
+    function spawn(slot, how = "fade", delay = 0, identity = pick(FACTIONS[slot.faction].ships)) {
+      const faction = FACTIONS[slot.faction];
+      const [kind, side] = identity;
+      const ship = document.createElement("i");
+      ship.identity = identity;
+      ship.place = { x: slot.x, y: slot.y }; // where it is, or is on its way to
+      ship.className = `ship${how === "warp" ? " warp" : ""}${allied(slot.faction) ? " known" : ""}`;
+      ship.style.cssText = `--x: ${slot.x}%; --y: ${slot.y}%; --faction: ${faction.colour}; --glow: ${faction.glow ?? faction.colour};` +
+        ` --dx: ${slot.dx}px; --dy: ${slot.dy}px; --delay: ${delay.toFixed(2)}s; --phase: ${(-5 * chance()).toFixed(2)}s; --tint-delay: ${(1.2 * chance()).toFixed(2)}s`;
+      ship.dataset.kind = kind;
+      ship.dataset.side = `${faction.name} · ${side}`;
+      slot.ship = ship;
+      $("fleet").append(ship);
+      if (how === "fade") ship.offsetWidth; // so that it fades in
+      ship.classList.add("shown");
+    }
+
+    /** The ship in a place fades away. */
+    function despawn(slot) {
+      const ship = slot.ship;
+      slot.ship = null;
+      ship.classList.remove("warp");
+      ship.classList.add("gone");
+      setTimeout(() => ship.remove(), 3500);
+    }
+
+    /** The ship in a place flashes red and is gone, after `delay` seconds, wherever it was going. */
+    function destroy(slot, delay = 0) {
+      const ship = slot.ship;
+      slot.ship = null;
+      slot.busy = false;
+      slot.leaving = false;
+      halt(ship);
+      ship.style.setProperty("--delay", `${delay.toFixed(2)}s`);
+      ship.classList.remove("warp", "firing");
+      ship.classList.add("hit");
+      setTimeout(() => ship.remove(), (delay + 1.2) * 1000);
+    }
+
+    // A faction's ships, or those under a limit, but not one on its way down to a planet, as it will soon be gone
+    const shipsOf = (faction) => manned().filter((slot) => slot.faction === faction && !slot.leaving).length;
+    const countOf = (limit) => manned().filter((slot) => slot.limit === limit && !slot.leaving).length;
+
+    let incursion = false; // whether the warp incursion has come, and with it the Necrons
+    const arrived = (faction) => !FACTIONS[faction].late || incursion;
+
+    /** Whether a ship can come to a place, its faction there and not yet at its most. */
+    const canAdd = (slot) => arrived(slot.faction) && (!slot.limit || countOf(slot.limit) < slot.limit.count[1]);
+
+    /** Whether the ship in a place can be lost without its faction, or its limit, falling short. */
+    function spare(slot) {
+      const loss = slot.leaving ? 0 : 1; // one on its way down to a planet is not counted anyway
+      return shipsOf(slot.faction) - loss >= 1 && (!slot.limit || countOf(slot.limit) - loss >= slot.limit.count[0]);
+    }
+
+    /** Every faction that has come keeps at least one ship on the map, and as many as its limits ask: if
+        one falls short, ships of it come in. */
+    function keepMinimums(how = "fade") {
+      for (const faction of Object.keys(FACTIONS).filter(arrived)) {
+        const places = free().filter((slot) => slot.faction === faction && canAdd(slot));
+        if (!shipsOf(faction) && places.length) spawn(pick(places), how);
+      }
+      for (const limit of LIMITS.filter((limit) => arrived(limit.faction))) {
+        const places = shuffled(free().filter((slot) => slot.limit === limit));
+        while (countOf(limit) < limit.count[0] && places.length) spawn(places.pop(), how);
+      }
+    }
+
+    /** During the story more contacts come in, one by one, the enemy's still too far off to tell apart. */
+    async function populate() {
+      for (;;) {
+        await sleep(1800 + 1800 * chance());
+        if (identified || strength() >= 0.5) return;
+        const [slot] = reinforcements(1);
+        if (slot) spawn(slot);
+      }
+    }
+
+    let identified = false; // whether the augur has told the factions apart
+
+    /** The augur finds the enemy: the factions show their colours, and more warp in over a few seconds. */
+    function identify() {
+      identified = true;
+      $("fleet").classList.add("identified");
+      if (hovered) describe(hovered);
+      const arriving = reinforcements(0.75);
+      arriving.forEach((slot, i) => spawn(slot, "warp", (3.2 * i) / arriving.length + 0.2 * chance()));
+      keepMinimums("warp");
+    }
+
+    /** The storm bursts to `size`: every ship within its reach goes up as the shockwave passes, nearest
+        first, and none come there again. */
+    function obliterate(size) {
+      burst = Math.max(burst ?? 0, size);
+      for (const slot of manned()) {
+        // The shockwave (.wave) crosses a tenth of the sector in under a tenth of a second.
+        if (inStorm(slot)) destroy(slot, (0.8 * fromCyrene(slot)) / mapSize()[0] + 0.08 * chance());
+      }
+      setTimeout(keepMinimums, 1500); // a faction it wiped out comes back elsewhere
+    }
+
+    /** The fleet as it stands at the end of the story: nothing left within the storm, the rest known, and
+        the Necrons come. */
+    function settle() {
+      burst = 1;
+      incursion = true;
+      for (const slot of manned().filter(inStorm)) {
+        slot.ship.remove();
+        slot.ship = null;
+      }
+      identified = true;
+      $("fleet").classList.add("identified");
+      for (const slot of reinforcements(0.7)) spawn(slot);
+      keepMinimums();
+    }
+
+    /** The warp incursion wakes the Necrons: their tomb ship comes out of nothing by the hulk, in a slow
+        green ring. */
+    function awaken() {
+      if (incursion && shipsOf("necrons")) return; // here already, the story skipped
+      incursion = true;
+      const place = free().find((slot) => slot.faction === "necrons" && canAdd(slot));
+      if (!place) return;
+      spawn(place, "warp");
+      place.ship.classList.add("tomb");
+    }
+
+    const towards = (from, to, share) => ({ x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share });
+    /** How far apart two places are, in pixels on the plan. */
+    const planDistance = (a, b) => Math.hypot(((a.x - b.x) / 100) * PLAN[0], ((a.y - b.y) / 100) * PLAN[1]);
+    /** Whether the straight way from one place to another keeps out of the storm. */
+    const clearWay = (from, to) => Array.from({ length: 11 }, (_, i) => towards(from, to, i / 10)).every((place) => !inStorm(place));
+    // Unlike sleep, the ships' waits go on through a skip, or a ship could be left out of its place for good.
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    function moveTo(ship, place) {
+      ship.place = place;
+      ship.style.setProperty("--x", `${place.x.toFixed(2)}%`);
+      ship.style.setProperty("--y", `${place.y.toFixed(2)}%`);
+    }
+
+    // Near the planets ships move very slowly, this many pixels a second on the plan. Only through the
+    // warp do they cross the sector fast.
+    const PACE = 1.5;
+    // Ships engage only when they are close, this many pixels apart on the plan at most.
+    const CLOSE = 32;
+
+    /** Send a ship on its way to a place: at that pace, taking at least 4 seconds, unless it has to take
+        `seconds`. Returns how many seconds it takes. */
+    function travel(ship, place, seconds, ease = "ease-in-out") {
+      const time = seconds ?? Math.max(4, planDistance(ship.place, place) / PACE);
+      ship.classList.remove("warp"); // which would make it jump there
+      ship.style.setProperty("--travel", `${time.toFixed(2)}s`);
+      ship.style.setProperty("--ease", ease);
+      moveTo(ship, place);
+      return time;
+    }
+
+    /** Stop a ship where it is, even partway along its way. */
+    function halt(ship) {
+      const [width, height] = mapSize();
+      const { left, top } = getComputedStyle(ship);
+      ship.style.setProperty("--travel", "0s");
+      moveTo(ship, { x: (parseFloat(left) / width) * 100, y: (parseFloat(top) / height) * 100 });
+    }
+
+    /** Two ships, in a `pair` of places, trade fire, and one of them is destroyed, flashing red, orks and
+        renegades the likeliest, but never one its faction cannot spare: if neither can be, they break off.
+        Returns which of the two are left. */
+    async function exchangeFire(pair, ships) {
+      const alive = (i) => pair[i].ship === ships[i];
+      ships.forEach((ship, i) => alive(i) && ship.classList.add("firing"));
+      await wait(800);
+      const canLose = [0, 1].filter((i) => alive(i) && spare(pair[i]));
+      if (alive(0) && alive(1) && canLose.length) destroy(pair[pickWeighted(canLose, (i) => churn(pair[i]))]);
+      const survivors = [0, 1].filter(alive);
+      for (const i of survivors) ships[i].classList.remove("firing");
+      return survivors;
+    }
+
+    /** After a fight the survivor holds where it is for a while, then drifts back to its place. */
+    async function returnHome(slot, ship) {
+      await wait(5000 + 4000 * chance());
+      if (slot.ship !== ship) return;
+      await wait(1000 * travel(ship, slot));
+      if (slot.ship === ship) slot.busy = false;
+    }
+
+    /** Two enemy ships close to each other close in, slowly, trade fire, and one of them is destroyed.
+        The other stays there a while before it goes back to its place. Orks and renegades fight most. */
+    async function clash() {
+      const ready = idle();
+      const pairs = [];
+      ready.forEach((a, i) => {
+        for (const b of ready.slice(i + 1)) {
+          const distance = planDistance(a, b);
+          if (hostile(a.faction, b.faction) && distance > 14 && distance <= CLOSE && !inStorm(towards(a, b, 0.5))) pairs.push([a, b]);
+        }
+      });
+      if (!pairs.length) return;
+      const pair = pickWeighted(pairs, ([a, b]) => churn(a) * churn(b));
+      const ships = pair.map((slot) => slot.ship);
+      // Each closes in until they are 12 pixels apart.
+      const distance = planDistance(...pair);
+      const share = (distance - 12) / (2 * distance);
+      let time = 0;
+      pair.forEach((slot, i) => {
+        slot.busy = true;
+        time = Math.max(time, travel(ships[i], towards(slot, pair[1 - i], share)));
+      });
+      await wait(1000 * time);
+      const survivors = await exchangeFire(pair, ships);
+      await Promise.all(survivors.map((i) => returnHome(pair[i], ships[i])));
+    }
+
+    /** The wake of a ship crossing the sector through the warp, from where it went in to where it comes out. */
+    function wake(from, to, colour) {
+      const [width, height] = mapSize();
+      const dx = ((to.x - from.x) / 100) * width;
+      const dy = ((to.y - from.y) / 100) * height;
+      const line = document.createElement("i");
+      line.className = "wake";
+      line.style.cssText = `--x: ${from.x}%; --y: ${from.y}%; --length: ${Math.hypot(dx, dy).toFixed(1)}px; --angle: ${Math.atan2(dy, dx).toFixed(3)}rad; --faction: ${colour}`;
+      $("fleet").prepend(line); // under the ships
+      setTimeout(() => line.remove(), 1000);
+    }
+
+    /** Now and then a ship goes through the warp to another part of the sector where its kind are found,
+        well away and not across the storm, orks and renegades the likeliest: power gathers round it, it
+        flares and is gone, its wake streaks across the map, and it comes out of the warp at the far end. */
+    async function jump() {
+      const destinations = free();
+      const routes = new Map(); // the ships that can go, and where to
+      for (const from of idle()) {
+        if (!FACTIONS[from.faction].warps) continue;
+        const ways = destinations.filter((to) => to.faction === from.faction && to.site !== from.site && (to.limit === from.limit || canAdd(to)) &&
+          planDistance(from, to) > 0.2 * PLAN[0] && clearWay(from, to));
+        if (ways.length) routes.set(from, ways);
+      }
+      if (!routes.size) return;
+      const from = pickWeighted([...routes.keys()], (slot) => FACTIONS[slot.faction].warps);
+      const to = pick(routes.get(from));
+      const ship = from.ship;
+      from.busy = true;
+      to.reserved = true; // nothing else comes in there meanwhile
+      ship.classList.remove("warp");
+      ship.classList.add("spooling");
+      await wait(1200);
+      to.reserved = false;
+      if (from.ship !== ship) return; // destroyed meanwhile
+      from.ship = null;
+      from.busy = false;
+      ship.classList.replace("spooling", "jump");
+      wake(from, to, ship.style.getPropertyValue("--faction"));
+      setTimeout(() => ship.remove(), 800);
+      spawn(to, "warp", 0.4, ship.identity); // as the wake gets there
+      const newcomer = to.ship;
+      to.busy = true; // until it is out of the warp
+      await wait(2000);
+      if (to.ship === newcomer) to.busy = false;
+    }
+
+    /** A xenos ship near a planet goes down to it, slowly, and fades from the augur as it gets there.
+        One of the Imperium's ships close by may come out to stop it on the way; if the xenos ship comes
+        through the fight, it goes on down. */
+    async function descend() {
+      const descents = [];
+      for (const slot of idle()) {
+        if (!FACTIONS[slot.faction].lands || slot.holder || !PLANETS[slot.site] || slot.site === "Cyrene" || !spare(slot)) continue;
+        const [x, y] = placeOf(starNamed(slot.site));
+        if (clearWay(slot, { x, y })) descents.push([slot, { x, y }]);
+      }
+      if (!descents.length) return;
+      const [slot, planet] = pick(descents);
+      const ship = slot.ship;
+      const alive = () => slot.ship === ship;
+      slot.busy = true;
+      slot.leaving = true;
+
+      // Defenders meet it about halfway, but no nearer the planet than its garrison.
+      const distance = planDistance(slot, planet);
+      const meet = towards(slot, planet, Math.min(0.55, Math.max(0.15, 1 - 24 / distance)));
+      const defenders = idle()
+        .filter((other) => allied(other.faction) && planDistance(other, meet) <= CLOSE + 8 && clearWay(other, meet))
+        .sort((a, b) => planDistance(a, meet) - planDistance(b, meet));
+      if (defenders.length && chance() < 0.7) {
+        const defender = defenders[0];
+        const guard = defender.ship;
+        defender.busy = true;
+        // They end 11 pixels apart: the defender comes out to meet it, getting there when it does, or
+        // later if it has far to go, unless it is about there already, and then the enemy stops short.
+        const reach = planDistance(defender, meet);
+        const close = reach < 11;
+        const end = close ? towards(defender, slot, 11 / planDistance(defender, slot)) : meet;
+        const stop = close ? { x: defender.x, y: defender.y } : towards(meet, defender, 11 / reach);
+        const time = travel(ship, end);
+        const arrival = travel(guard, stop, Math.max(time, planDistance(defender, stop) / (2 * PACE)));
+        await wait(1000 * Math.max(time, arrival));
+        const survivors = await exchangeFire([slot, defender], [ship, guard]);
+        if (survivors.includes(1)) returnHome(defender, guard);
+        if (!survivors.includes(0)) return;
+        await wait(1500 + 1500 * chance());
+        if (!alive()) return;
+      }
+
+      // Down to the planet, faster as it goes, fading over the last few seconds
+      const time = travel(ship, planet, undefined, "ease-in");
+      await wait(1000 * Math.max(0, time - 4));
+      if (!alive()) return;
+      ship.classList.add("landing");
+      await wait(4000);
+      if (!alive()) return;
+      slot.ship = null;
+      slot.busy = false;
+      slot.leaving = false;
+      ship.remove();
+      keepMinimums(); // in case its faction lost the rest meanwhile
+    }
+
+    /** The elusive come and go in silence: one slips away, or another appears elsewhere, never fewer
+        than their least nor more than their most. */
+    function comeAndGo() {
+      for (const faction of Object.keys(FACTIONS).filter((faction) => FACTIONS[faction].elusive)) {
+        const leaving = idle().filter((slot) => slot.faction === faction && !slot.holder && spare(slot));
+        const places = free().filter((slot) => slot.faction === faction && canAdd(slot));
+        if (leaving.length && (!places.length || chance() < 0.5)) despawn(pick(leaving));
+        else if (places.length) spawn(pick(places));
+      }
+    }
+
+    let patrolling = false;
+
+    /** After the story it is business as usual. Every few seconds a ship quietly comes or goes, orks and
+        renegades the most, and a few things happen at a time, slowly but for warp travel: two enemies
+        close to each other fight, a xenos ship goes down to a planet and may be intercepted, or, rarely,
+        one crosses the sector through the warp. */
+    function patrol() {
+      if (patrolling) return;
+      patrolling = true;
+      (function next() {
+        const share = strength();
+        const ships = idle().filter((slot) => !slot.holder && spare(slot)); // garrisons stay, and none a faction cannot spare
+        if (ships.length && (share > 0.8 || (share > 0.55 && chance() < 0.5))) despawn(pickWeighted(ships, churn));
+        else {
+          const [slot] = reinforcements(1);
+          if (slot) spawn(slot);
+        }
+        if (chance() < 0.08) comeAndGo();
+        setTimeout(next, 2500 + 3500 * chance());
+      })();
+      let underway = 0;
+      setTimeout(function stir() {
+        if (underway < 4) {
+          underway++;
+          (chance() < 0.5 ? clash : descend)().finally(() => underway--);
+        }
+        setTimeout(stir, 2500 + 3500 * chance());
+      }, 3000);
+      (function warpTravel() {
+        setTimeout(() => jump().finally(warpTravel), 20000 + 40000 * chance());
+      })();
+    }
+
+    let hovered = null; // the ship the mouse is on
+
+    /** Say what the ship is, or that it is not known yet. */
+    function describe(ship) {
+      const known = identified || ship.classList.contains("known");
+      const side = document.createElement("small");
+      side.textContent = known ? ship.dataset.side : "Awaiting analysis";
+      $("contact").replaceChildren(known ? ship.dataset.kind : "Unidentified signal", side);
+      $("contact").style.setProperty("--faction", known ? ship.style.getPropertyValue("--glow") : "#9c9c9c");
+    }
+
+    function leaveShip() {
+      hovered = null;
+      $("contact").classList.remove("shown");
+    }
+
+    $("fleet").addEventListener("pointerover", (event) => {
+      const ship = event.target.closest(".ship");
+      if (!ship) return;
+      hovered = ship;
+      describe(ship);
+      $("contact").classList.add("shown");
+    });
+    $("fleet").addEventListener("pointerout", (event) => {
+      if (event.target.closest(".ship") === hovered) leaveShip();
+    });
+
+    /** Keep the description beside its ship, on the right unless there is no room. */
+    function placeContact(map) {
+      if (!hovered) return;
+      if (!hovered.isConnected || hovered.matches(".gone, .hit, .jump, .landing")) return leaveShip();
+      const ship = hovered.getBoundingClientRect();
+      const { offsetWidth: width, offsetHeight: height } = $("contact");
+      const right = ship.right - map.left + 4;
+      const flip = right + width > map.width - 8;
+      $("contact").classList.toggle("flip", flip);
+      $("contact").style.translate = `${flip ? ship.left - map.left - 4 - width : right}px ${ship.top + ship.height / 2 - map.top - height / 2}px`;
+    }
+
+    // The sector is never empty. When the map opens the garrisons and the Imperium's own forces are all
+    // in place, the Imperium's known; so are the ships close to Cyrene, which the storm's first burst
+    // will destroy, and some of the rest, with at least one of every faction but the Necrons, who are
+    // yet to come. None has more than its limits allow.
+    for (const slot of slots.filter((slot) => slot.holder || allied(slot.faction) || (slot.site === "Cyrene" && fromCyrene(slot) < reachOf(0.75)))) {
+      if (canAdd(slot)) spawn(slot, "there");
+    }
+    for (const slot of reinforcements(0.35)) spawn(slot, "there");
+    keepMinimums("there");
+
+    /** The storm bursts out to a new size, with a flare and a shockwave from Cyrene, which destroys
+        the ships near it. */
+    function erupt(size) {
+      setStorm(size);
+      obliterate(size);
+      $("sector").classList.remove("erupt");
+      $("sector").offsetWidth; // restarts the animation
+      $("sector").classList.add("erupt");
+    }
+
+    /** Move the map for the story, whatever the player was looking at. */
+    function show(star, focus) {
+      select(null);
+      view(star, focus);
+    }
+
+    function addLine(text, speaker) {
       const line = document.createElement("div");
       line.className = "line";
-      const content = document.createElement("div");
-      content.textContent = text;
-      line.append(content);
+      line.textContent = text;
+      if (speaker) line.dataset.speaker = speaker;
       $("log").append(line);
       // Lines this far up have scrolled out of view.
       if ($("log").children.length > 40) $("log").firstChild.remove();
-      return content;
+      return line;
     }
 
-    async function pause(ms) {
-      const content = addLine();
-      content.className = "dots";
-      content.innerHTML = "<b></b><b></b><b></b>";
-      await sleep(ms);
-      content.parentElement.classList.add("closing");
-      await sleep(400);
-      content.parentElement.remove();
+    const SHOW_POPOVERS = false; // clicking a planet doesn't open its details for now; the info command does
+
+    let selected = null; // the planet the player clicked
+
+    let spot = null; // the place on the map the player clicked, in percent of the sector
+    let exploring = false; // whether the player zoomed in on that place
+
+    /** Zoom in on a place in the sector, given in percent. */
+    function zoomTo(x, y, focus = 1, pace = "1.1s") {
+      const map = $("map").style;
+      map.setProperty("--pace", pace);
+      map.setProperty("--focus", focus);
+      // Not too close to the edges, or the end of the picture would show.
+      map.setProperty("--cx", `${Math.min(85, Math.max(15, x))}%`);
+      map.setProperty("--cy", `${Math.min(77, Math.max(23, y))}%`);
     }
 
-    let selecting;
-    function select(star) {
+    /** Zoom in on a planet, or show the whole sector if there is none. */
+    function view(star, focus, pace) {
+      if (star) {
+        zoomTo(parseFloat(star.style.getPropertyValue("--x")), parseFloat(star.style.getPropertyValue("--y")), focus, pace);
+      } else {
+        zoomTo(50, 50, 0, pace);
+      }
+    }
+
+    const SECTOR_SIZE = 200; // light years across the map
+    const SECTOR_CENTRE = [61482.6, -1874.3]; // light years
+    const ASPECT = 1.78; // the sector's width over its height
+    let pointer = null; // where the mouse is on the map
+
+    const decimals = (value) => value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const whole = (value) => Math.round(value).toLocaleString("en-US");
+
+    /** Where a planet is in the sector, in light years. */
+    function positionOf(star) {
+      const x = parseFloat(star.style.getPropertyValue("--x"));
+      const y = parseFloat(star.style.getPropertyValue("--y"));
+      return [SECTOR_CENTRE[0] + (x - 50) / 100 * SECTOR_SIZE, SECTOR_CENTRE[1] - (y - 50) / 100 * SECTOR_SIZE / ASPECT];
+    }
+
+    function setText(element, text) {
+      if (element.textContent !== text) element.textContent = text;
+    }
+
+    // Light years are marked down the side of the map.
+    const RULER_MARKS = [0.25, 0.5, 0.75];
+    const rulerLabels = RULER_MARKS.map((fraction) => {
+      const label = document.createElement("span");
+      label.style.top = `${fraction * 100}%`;
+      $("ruler-y").append(label);
+      return label;
+    });
+
+    /** Show the coordinates under the mouse, or in the middle of the view, how much is in view, and the
+        light years at the marks on the ruler. */
+    function readCoordinates(map) {
+      const sector = $("sector").getBoundingClientRect();
+      // The picture is stretched to the window, so light years across and down differ in size.
+      const scale = SECTOR_SIZE / sector.width;
+      const scaleY = SECTOR_SIZE / ASPECT / sector.height;
+      const at = (x, y) => [
+        SECTOR_CENTRE[0] + (x - sector.left - sector.width / 2) * scale,
+        SECTOR_CENTRE[1] - (y - sector.top - sector.height / 2) * scaleY
+      ];
+      const { x, y } = pointer ?? { x: map.left + map.width / 2, y: map.top + map.height / 2 };
+      const [lightX, lightY] = at(x, y);
+      setText($("coordinates"), `X ${decimals(lightX)}   Y ${decimals(lightY)}   FIELD ${decimals(map.width * scale)} LY`);
+      RULER_MARKS.forEach((fraction, i) => setText(rulerLabels[i], `Y ${whole(at(0, map.top + map.height * fraction)[1])}`));
+    }
+
+    $("map").addEventListener("pointermove", (event) => pointer = { x: event.clientX, y: event.clientY });
+    $("map").addEventListener("pointerleave", () => pointer = null);
+
+    /** Put the popover beside the selected planet, on whichever side has room. */
+    function placePopover() {
+      if ($("popover").hidden) return;
+      const map = $("map").getBoundingClientRect();
+      const star = selected.getBoundingClientRect();
+      const label = selected.firstChild.getBoundingClientRect();
+      const { offsetWidth: width, offsetHeight: height } = $("popover");
+      const x = label.right - map.left + 8;
+      const fits = x + width + 6 <= map.width;
+      const y = star.top + star.height / 2 - map.top - 14;
+      $("popover").style.left = `${fits ? x : Math.max(8, star.left - map.left - width - 16)}px`;
+      $("popover").style.top = `${Math.max(8, Math.min(y, map.height - height - 8))}px`;
+    }
+
+    /** A planet is under threat once the storm reaches it, and otherwise as its button says. */
+    const statusOf = (star) => (star.classList.contains("threat") ? "threat" : star.dataset.status ?? "stable");
+
+    /** Mark the planet the player picked, and open its details if asked to. */
+    function select(star, details = SHOW_POPOVERS) {
+      // A scan's brackets stay on its planet until the player picks another or leaves it.
+      if ($("target").classList.contains("held") && star !== targeted) clearTarget();
+      selected?.classList.remove("selected");
+      selected = star;
+      exploring = false;
+      $("popover").hidden = !star || !details;
+      if (!star) return;
       const name = star.textContent.trim();
-      document.querySelector(".star.selected")?.classList.remove("selected");
       star.classList.add("selected");
-      $("readout").classList.add("changing");
-      clearTimeout(selecting);
-      selecting = setTimeout(() => {
-        $("readout").querySelector("h2").textContent = name;
-        $("readout").querySelector("p").textContent = starData[name];
-        $("readout").classList.remove("changing");
-      }, 220);
+      $("popover").dataset.status = statusOf(star);
+      $("planet-name").textContent = name;
+      $("planet-details").textContent = starData[name];
     }
+
+    let targeted = null; // the planet being targeted
+
+    // The planets move while the map zooms, so keep the popover and the target on theirs.
+    (function follow() {
+      const map = $("map").getBoundingClientRect();
+      placePopover();
+      placeContact(map);
+      readCoordinates(map);
+      if (targeted) {
+        const star = targeted.getBoundingClientRect();
+        $("target").style.setProperty("--tx", `${star.left + star.width / 2 - map.left}px`);
+        $("target").style.setProperty("--ty", `${star.top + star.height / 2 - map.top}px`);
+      }
+      requestAnimationFrame(follow);
+    })();
+    function leavePlanet() {
+      select(null);
+      view(null);
+    }
+
+    $("close-popover").addEventListener("click", leavePlanet);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") leavePlanet();
+    });
+
+    // Clicking empty space zooms out, double-clicking it zooms in there. Zooming out waits for a possible
+    // second click, and the place is taken from the first one, as the map may have moved since.
+    let leaveTimer;
+    $("map").addEventListener("click", (event) => {
+      clearTimeout(leaveTimer);
+      if (event.target.closest(".star, .popover") || event.detail > 1) return;
+      const sector = $("sector").getBoundingClientRect();
+      spot = [(event.clientX - sector.left) / sector.width * 100, (event.clientY - sector.top) / sector.height * 100];
+      leaveTimer = setTimeout(leavePlanet, 250);
+    });
+    $("map").addEventListener("dblclick", (event) => {
+      if (event.target.closest(".star, .popover") || !spot) return;
+      select(null);
+      exploring = true;
+      zoomTo(...spot);
+    });
 
     const stars = [...document.querySelectorAll(".star")];
     for (const star of stars) {
       star.addEventListener("click", () => {
         select(star);
+        view(star);
         if (!$("command").disabled) addLine(`> Threat analysis: ${star.textContent.trim()}`);
       });
     }
 
-    // The map leans away from the pointer a little.
-    $("map").addEventListener("pointermove", (event) => {
-      const box = $("map").getBoundingClientRect();
-      const x = (event.clientX - box.left) / box.width - 0.5;
-      const y = (event.clientY - box.top) / box.height - 0.5;
-      $("drift").style.transform = `translate(${x * -14}px, ${y * -10}px)`;
-    });
-    $("map").addEventListener("pointerleave", () => ($("drift").style.transform = ""));
+    const planetName = (star) => star.textContent.trim();
 
-    $("prompt").addEventListener("submit", (event) => {
-      event.preventDefault();
-      const command = $("command").value.trim().toLowerCase();
-      $("command").value = "";
-      if (!command) return;
-      addLine(`> ${command}`);
-      addLine(validCommands.includes(command) ? `[Executed: ${command}]` : `Invalid command: ${command}`);
+    /** Find a planet by its name or the start of it. */
+    function findPlanet(name) {
+      return name && stars.find((star) => planetName(star).toLowerCase().startsWith(name));
+    }
+
+    /** Turn light years, as shown in the corner of the map, into percent of the sector. */
+    function toSpot(x, y) {
+      return [
+        50 + (x - SECTOR_CENTRE[0]) / SECTOR_SIZE * 100,
+        50 - (y - SECTOR_CENTRE[1]) / (SECTOR_SIZE / ASPECT) * 100
+      ];
+    }
+
+    /* What the player can type. `run` gets the text after the command, or the planet if `planet` is set;
+       what it returns is printed. */
+    const commands = {
+      goto: {
+        usage: "goto <planet | x y>",
+        planet: true,
+        run(star) {
+          select(star);
+          view(star);
+          return `Viewing ${planetName(star)}.`;
+        },
+        other(text) {
+          const position = text.split(/\s+/).map((number) => parseFloat(number.replaceAll(",", "")));
+          if (position.length !== 2 || position.some(isNaN)) return null;
+          const place = toSpot(...position);
+          if (place.some((percent) => percent < 0 || percent > 100)) return "Coordinates are outside the sector.";
+          select(null);
+          exploring = true;
+          zoomTo(...place);
+          return "Moving to coordinates.";
+        }
+      },
+      scan: {
+        usage: "scan <planet>",
+        planet: true,
+        async run(star) {
+          // The targeting starts from the whole map, so that the planet is in view.
+          show(null);
+          await sleep(1100);
+          await target(star, true);
+          select(star);
+          view(star);
+          return `${planetName(star)}: ${starData[planetName(star)]}`;
+        }
+      },
+      info: {
+        usage: "info <planet>",
+        planet: true,
+        run(star) {
+          select(star, true);
+          view(star);
+          return `Showing the record of ${planetName(star)}.`;
+        }
+      },
+      beacon: {
+        usage: "beacon <planet>",
+        planet: true,
+        run(star) {
+          show(null);
+          star.classList.remove("beacon");
+          star.offsetWidth; // restarts the animation
+          star.classList.add("beacon");
+          return `Beacon active on ${planetName(star)}.`;
+        }
+      },
+      planets: { run: () => stars.map(planetName).join(", ") },
+      overview: {
+        run() {
+          show(null);
+          return "Viewing the whole sector.";
+        }
+      },
+      storm: {
+        run() {
+          show(stars[0], 1);
+          erupt(1);
+          return "Warp surge detected at Cyrene.";
+        }
+      },
+      status: { run: () => "Warp storm active at Cyrene. Redirection in progress." },
+      clear: { run: () => $("log").replaceChildren() },
+      help: {
+        run() {
+          addLine(Object.entries(commands).filter(([, { hidden }]) => !hidden).map(([name, { usage }]) => usage ?? name).join("  |  "));
+          return "Tab completes a command, Up brings back the last one.";
+        }
+      },
+      deploy: { hidden: true, run: () => "[Executed: deploy]" },
+      shutdown: { hidden: true, run: () => "[Executed: shutdown]" }
+    };
+
+    async function runCommand(line) {
+      const [, name, text] = line.match(/^(\S+)\s*(.*)$/);
+      const command = Object.hasOwn(commands, name) ? commands[name] : null;
+      if (!command) return `Invalid command: ${name}`;
+      if (!command.planet) return command.run(text);
+      const star = findPlanet(text);
+      if (star) return command.run(star);
+      return command.other?.(text) ?? (text ? `Unknown planet: ${text}` : `Usage: ${command.usage}`);
+    }
+
+    /** Every command that starts with the typed text. */
+    function completionsFor(text) {
+      if (!text) return [];
+      return Object.entries(commands)
+        .filter(([, { hidden }]) => !hidden)
+        .flatMap(([name, { planet }]) => {
+          if (!planet) return [name];
+          return text.startsWith(`${name} `) ? stars.map((star) => `${name} ${planetName(star).toLowerCase()}`) : [`${name} `];
+        })
+        .filter((option) => option.startsWith(text));
+    }
+
+    let options = []; // completions of what the player typed; Tab goes through them
+    let option = -1; // the one Tab filled in last
+    const history = [];
+    let recalled = 0; // place in the history
+
+    /** Show the rest of the first completion behind the cursor. */
+    function suggest() {
+      const typed = $("command").value;
+      options = completionsFor(typed.toLowerCase());
+      option = -1;
+      const hidden = document.createElement("span");
+      hidden.textContent = typed;
+      $("completion").replaceChildren(hidden, options[0]?.slice(typed.length) ?? "");
+    }
+
+    function fillIn(text) {
+      $("command").value = text;
+      $("command").setSelectionRange(text.length, text.length);
+    }
+
+    $("command").addEventListener("input", suggest);
+    $("command").addEventListener("keydown", (event) => {
+      const input = $("command");
+      const atEnd = input.selectionStart === input.value.length;
+      if (event.key === "Tab" && !event.shiftKey && options.length) {
+        event.preventDefault();
+        option = (option + 1) % options.length;
+        const only = options.length === 1;
+        fillIn(options[option]);
+        if (only) suggest(); // on to the planet
+        else $("completion").replaceChildren();
+      } else if (event.key === "ArrowRight" && atEnd && option < 0 && options.length) {
+        event.preventDefault();
+        fillIn(options[0]);
+        suggest();
+      } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        event.preventDefault();
+        recalled = Math.min(history.length, Math.max(0, recalled + (event.key === "ArrowUp" ? -1 : 1)));
+        fillIn(history[recalled] ?? "");
+        suggest();
+      }
     });
+
+    let commandUsed = false;
+
+    $("prompt").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const line = $("command").value.trim().toLowerCase();
+      if ($("command").readOnly) return;
+      if (!line) return leavePlanet(); // Enter on its own shows the whole sector
+      commandUsed = true;
+      if (history.at(-1) !== line) history.push(line);
+      recalled = history.length;
+      fillIn("");
+      suggest();
+      addLine(`> ${line}`);
+      $("command").readOnly = true; // one at a time, as a scan takes a moment
+      const answer = await runCommand(line);
+      $("command").readOnly = false;
+      if (answer) addLine(answer);
+    });
+
+    /** Find a planet on the map and zoom in on it, one step for each dot being typed. With `hold`, the
+        brackets and the position stay on the planet once the lines have gone. */
+    async function target(star, hold = false) {
+      targeted = star;
+      const [x, y] = positionOf(star);
+      $("target-label").textContent = `${planetName(star)}   X ${decimals(x)}  Y ${decimals(y)}`;
+      $("target").className = "target row";
+      await sleep(GRID_DOT);
+      $("target").classList.add("column");
+      await sleep(GRID_DOT);
+      $("target").classList.add("box");
+      show(star, 0.7);
+      await sleep(2600);
+      if (hold) {
+        $("target").classList.add("held");
+        return;
+      }
+      $("target").classList.add("done");
+      await sleep(400);
+      clearTarget();
+    }
+
+    function clearTarget() {
+      $("target").className = "target";
+      targeted = null;
+    }
 
     async function revealStars() {
       for (const star of stars) {
         star.classList.add("visible");
-        await sleep(star.classList.contains("threat") ? 1800 : 450);
+        await sleep(350);
       }
     }
 
     async function play() {
-      await sleep(2400);
-      await type($("hail"), "Priority Hail", 90);
-      await sleep(500);
-      $("link").classList.add("active");
-      await sleep(2500);
+      await sleep(1500);
+      $("hail").classList.add("shown");
+      await sleep(2000);
 
-      document.body.classList.add("online");
-      select(stars[0]);
+      // The story starts once the player answers.
+      $("answer").disabled = false;
+      await new Promise((resolve) => $("answer").addEventListener("click", resolve, { once: true }));
+      if (scene) return; // skipped instead
+      $("answer").disabled = true;
+      // In the news feed, put the patch notes drawer away for the story.
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: "finalstand-drawer", open: false }, "*");
+      }
+      $("intro").classList.add("connecting");
+      await type($("link-text"), "Establishing link", 40);
+      for (const cell of $("cells").children) {
+        cell.classList.add("on");
+        await sleep(140);
+      }
+      $("link-text").textContent = "Link established";
+      await sleep(700);
+
+      document.body.classList.add("online"); // the hail collapses into a line, and the map opens out of it
       await sleep(1300);
 
-      revealStars();
-      for (const [index, line] of storyLines.entries()) {
-        if (line === "...") {
-          await pause(1900);
-          continue;
-        }
-        $("sector").style.setProperty("--storm", (index + 1) / storyLines.length);
-        await type(addLine(), line, 48);
+      await revealStars();
+      await sleep(800);
+      populate();
+      for (const { speaker, text, during, after, delay, hold } of story) {
+        const isPause = text === "...";
+        const speed = delay ?? TYPE_SPEED;
+        const rest = text.length * ((delay ?? (isPause ? DOT : 85)) - speed) + (hold ?? (isPause ? 0 : 1400));
+        setSpeaker(speaker);
+        fit(text);
+        during?.();
+        await type($("message"), text, speed);
+        await after?.();
+        await sleep(rest);
+        if (!isPause) addLine(text, speaker);
+        $("message").textContent = "";
       }
+      finish();
+    }
 
-      // The enemies are sent to Cyrene.
-      $("sector").classList.add("redirected");
+    /** The story is over, or was skipped: the terminal takes commands. */
+    async function finish() {
+      $("warning").classList.remove("danger");
+      patrol();
+      setSpeaker("terminal");
       $("prompt").classList.add("ready");
       $("command").disabled = false;
       $("command").focus({ preventScroll: true });
+
+      // Pull back so that every planet can be reached, unless the player is looking around.
+      await sleep(9000);
+      if (!selected && !exploring && !commandUsed) view(null, 0, "2.5s");
+      // And the incursion has woken something by the hulk.
+      await sleep(2600);
+      awaken();
     }
 
+    /** Leave the story wherever it is, and show the sector and the log as they are at its end. */
+    function skip() {
+      scene++;
+      $("answer").disabled = true;
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: "finalstand-drawer", open: false }, "*");
+      }
+      document.body.classList.add("online");
+      for (const star of stars) star.classList.add("visible");
+      stars[0].classList.remove("beacon");
+      stars[0].classList.add("threat");
+      clearTarget();
+      $("alarm").classList.remove("flash");
+      setStorm(1);
+      settle();
+      show(null); // and the whole sector
+      $("message").textContent = "";
+      $("message").classList.remove("typing");
+      $("status").classList.remove("typing");
+      $("log").replaceChildren();
+      for (const { speaker, text } of story) {
+        if (text !== "...") addLine(text, speaker);
+      }
+      finish();
+    }
+
+    // Enter skips the story, from the hail on, and after it shows the whole sector. On the focused
+    // Answer button it answers instead, and in the prompt it runs the command.
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.target === $("answer")) return;
+      if (!$("prompt").classList.contains("ready")) {
+        event.preventDefault(); // a planet with the focus isn't clicked as well
+        skip();
+      } else if (event.target !== $("command") && !event.target.closest("button")) {
+        leavePlanet();
+      }
+    });
+
+    setSpeaker("augur");
     play();
   </script>
 </body>

@@ -10,9 +10,11 @@
     body {
       height: 100%;
       overflow: hidden;
+      overflow: clip; /* not even scripts can scroll the page sideways to the closed drawer */
     }
 
     body {
+      position: relative;
       display: flex;
     }
 
@@ -24,6 +26,45 @@
       flex-direction: column;
     }
 
+    /* The version list is a drawer over the page's right edge. The logo stays in the corner
+       and opens and closes it. */
+    .drawer-toggle {
+      position: absolute;
+      top: 10px;
+      right: 8px;
+      z-index: 30;
+      height: 50px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: var(--radius);
+      background: none;
+      cursor: pointer;
+      transition: height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), padding 0.35s ease, background-color var(--ease), border-color var(--ease);
+    }
+
+    .drawer-toggle img {
+      display: block;
+      height: 100%;
+      opacity: 0.9;
+      transition: opacity var(--ease);
+    }
+
+    .drawer-toggle:hover img {
+      opacity: 1;
+    }
+
+    /* Closed, the logo shrinks and gets a backing so it reads over the story. */
+    body:not(.drawer-open) .drawer-toggle {
+      height: 34px;
+      padding: 4px 8px;
+      border-color: var(--line);
+      background: rgba(23, 16, 15, 0.72);
+    }
+
+    body:not(.drawer-open) .drawer-toggle:hover {
+      border-color: var(--line-strong);
+    }
+
     #mission-frame {
       flex: 1;
       display: block;
@@ -33,46 +74,38 @@
       background: var(--bg);
     }
 
-    .discord-link {
-      flex: none;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 7px 12px;
-      border-bottom: 1px solid var(--line);
-      background: var(--surface);
-      color: var(--text-soft);
-      font-size: 13px;
-      text-decoration: none;
-      transition: background-color var(--ease), color var(--ease);
-    }
-
-    .discord-link:hover {
-      background: var(--raised);
-      color: var(--text);
-    }
-
-    .discord-link img {
-      display: block;
-      height: 12px;
-    }
-
     /* Version list */
     .sidebar {
-      flex: none;
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
       box-sizing: border-box;
       width: 200px;
       display: flex;
       flex-direction: column;
+      padding-top: 70px; /* room for the logo */
       border-left: 1px solid var(--line);
       background: var(--surface);
+      transform: translateX(100%);
+      visibility: hidden;
+      transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.35s, box-shadow 0.35s ease;
     }
 
-    .sidebar > img {
-      flex: none;
-      height: 50px;
-      margin: 10px auto;
+    body.drawer-open .sidebar {
+      transform: none;
+      visibility: visible;
+      box-shadow: -12px 0 32px rgba(0, 0, 0, 0.55);
+      transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s, box-shadow 0.35s ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sidebar,
+      body.drawer-open .sidebar,
+      .drawer-toggle {
+        transition: none;
+      }
     }
 
     .timeline {
@@ -135,10 +168,17 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: var(--bg);
+      /* Styled like the story's terminal (terminal.html: --console and its vignette) */
+      background-color: #17100f;
+      box-shadow: inset 0 0 220px 30px #000, inset 0 6px 14px rgba(0, 0, 0, 0.9);
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.6s ease;
+    }
+
+    /* Covering for the story, which has its own opening: just its background */
+    #iframe-loader.story > * {
+      display: none;
     }
 
     #logo {
@@ -170,12 +210,7 @@
 </head>
 <body>
   <div class="content" id="content-body">
-    <a class="discord-link" href="https://discord.gg/sHh8XpHWvm" target="_blank">
-      <img src="icon_clyde_white_RGB.png" alt="" />
-      Need a Group? Grab our discord bot!
-    </a>
-
-    <iframe id="mission-frame" src="0.5.html"></iframe>
+    <iframe id="mission-frame"></iframe>
     <div id="iframe-loader">
       <div id="logo">
         <img src="acqulia.webp" alt="Dawn of War Terminal" />
@@ -186,8 +221,11 @@
     </div>
   </div>
 
-  <div class="sidebar">
-    <img src="finalstand_logoonly.png" alt="Dawn of War Terminal" />
+  <button class="drawer-toggle" id="drawer-toggle" aria-controls="drawer" aria-expanded="false" title="Patch notes">
+    <img src="finalstand_logo.webp" alt="Final Stand patch notes" />
+  </button>
+
+  <div class="sidebar" id="drawer">
     <div class="timeline">
       <div class="timeline-card" style="background-image: url('0.1.jpg');" data-url="0.1.html">
         <div class="date-label">Initial Release!</div>
@@ -217,10 +255,6 @@
         <div class="date-label">0.6: Warp Anomalies!</div>
       </div>
 
-      <div class="timeline-card" style="background-image: url('acqulia_small.webp');" data-url="terminal.html">
-        <div class="date-label">Story: Terminal</div>
-      </div>
-
       <div class="timeline-card" style="background-image: url('ani.webp');" data-url="ani.html">
         <div class="date-label">Anniversary Update!</div>
       </div>
@@ -239,6 +273,10 @@
       <div class="timeline-card inactive" style="background-image: url('1.0.png');">
         <div class="date-label">Sister of Battle!</div>
       </div>
+
+      <div class="timeline-card" style="background: #17100f url('inquisition.webp') right 14px center / auto 70% no-repeat;" data-url="terminal.html">
+        <div class="date-label">Story: Terminal</div>
+      </div>
     </div>
   </div>
 
@@ -249,27 +287,49 @@
     const bar = document.getElementById('bar');
     const progress = document.getElementById('progress');
 
-    function showLoader() {
+    let loaderTimers = [];
+    let pendingPage;
+
+    function clearLoaderTimers() {
+      loaderTimers.forEach(clearTimeout);
+      loaderTimers = [];
+    }
+
+    // For the story the loader is a plain cover in the story's own colours (.story), so it fades
+    // away over an identical screen instead of showing the frame's background for a moment.
+    function showLoader(story = false) {
+      clearLoaderTimers();
+      loader.classList.toggle('story', story);
       loader.style.opacity = 1;
       loader.style.display = "flex";
+      if (story) return;
       bar.style.width = "0%";
       progress.style.opacity = 1;
       progress.style.width = "99%";
-      setTimeout(() => progress.style.height = "15px", 100);
-      setTimeout(() => bar.style.width = "100%", 300);
+      loaderTimers.push(setTimeout(() => progress.style.height = "15px", 100));
+      loaderTimers.push(setTimeout(() => bar.style.width = "100%", 300));
+    }
+
+    // The cover is already up, without fading in (the first page).
+    function coverAtOnce(story) {
+      loader.style.transition = "none";
+      showLoader(story);
+      loader.offsetHeight; // apply it before the transition comes back
+      loader.style.transition = "";
     }
 
     function hideLoader() {
-      setTimeout(() => {
+      clearLoaderTimers();
+      loaderTimers.push(setTimeout(() => {
         loader.style.opacity = 0;
-        setTimeout(() => {
+        loaderTimers.push(setTimeout(() => {
           loader.style.display = "none";
           bar.style.width = "0%";
           progress.style.height = "0px";
           progress.style.width = "1px";
           progress.style.opacity = 0;
-        }, 600); // allow fade-out to complete
-      }, 800); // optional delay after iframe load
+        }, 600)); // allow fade-out to complete
+      }, loader.classList.contains('story') ? 100 : 800)); // optional delay after iframe load
     }
 
     cards.forEach(card => {
@@ -278,21 +338,55 @@
         if (url) {
           document.querySelector('.timeline-card.active')?.classList.remove('active');
           card.classList.add('active');
-          showLoader();
-          iframe.src = url;
+          clearTimeout(pendingPage);
+          if (url === "terminal.html") {
+            // Fade to the story's colours first, then load it underneath.
+            showLoader(true);
+            pendingPage = setTimeout(() => iframe.src = url, 600);
+          } else {
+            showLoader();
+            iframe.src = url;
+          }
         }
       });
     });
     iframe.addEventListener('load', hideLoader);
-    // Initial load
-    showLoader();
-    const initialUrl = "0.8.html";
+
+    const drawerToggle = document.getElementById('drawer-toggle');
+
+    function setDrawer(open) {
+      document.body.classList.toggle('drawer-open', open);
+      drawerToggle.setAttribute('aria-expanded', open);
+      drawerToggle.title = open ? "Hide the patch notes" : "Patch notes";
+    }
+
+    // Any click in the drawer closes it, whether or not it picked a page.
+    document.getElementById('drawer').addEventListener('click', () => setDrawer(false));
+
+    drawerToggle.addEventListener('click', () => setDrawer(!document.body.classList.contains('drawer-open')));
+
+    // The launcher opens the drawer once the game is ready, and the story closes it when the
+    // player answers its hail. Both send { type: "finalstand-drawer", open }.
+    window.addEventListener('message', (event) => {
+      const fromLauncher = window.parent !== window && event.source === window.parent;
+      const fromStory = event.source === iframe.contentWindow;
+      if ((fromLauncher || fromStory) && event.data?.type === "finalstand-drawer") {
+        setDrawer(Boolean(event.data.open));
+      }
+    });
+
+    // Initial load. The launcher adds #terminal.html to start on the story.
+    const initialUrl = location.hash === "#terminal.html" ? "terminal.html" : "0.8.html";
+    // The drawer starts collapsed; the logo or the launcher opens it.
     const initialCard = Array.from(cards).find(c => c.dataset.url === initialUrl);
 
     if (initialCard) {
       initialCard.classList.add("active");
-      initialCard.scrollIntoView({ block: "center" });
-      showLoader();
+      // Scroll only the list: scrollIntoView would also scroll the page towards the closed drawer.
+      const timeline = document.querySelector('.timeline');
+      timeline.scrollTop += initialCard.getBoundingClientRect().top - timeline.getBoundingClientRect().top
+        - (timeline.clientHeight - initialCard.offsetHeight) / 2;
+      coverAtOnce(initialUrl === "terminal.html");
       iframe.src = initialUrl;
     }
   </script>

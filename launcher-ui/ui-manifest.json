@@ -1,5 +1,5 @@
 {
-  "build": 1797820793317,
+  "build": 1798187774877,
   "minLauncher": "0.0.10",
   "files": {
     "assets/index-CXTKuMGP.js": "9ac351fff0ef62caeb8716b32404eafcf627fa01b76c79e5136d3e293227e6dd",
@@ -26,25 +26,24 @@
     "news/0.9.png": "7740a5b7c4aaa4ee52fa760a25ff89bc8925efbd8eb5203565c53899a9b7de96",
     "news/1.0.png": "820b5efcdbbe012ba05e3aa544ea5dfbb6cef9683000208edfd4371c2b8b8925",
     "news/acqulia.webp": "f8e68aadf7f4a095b45c0dd0d70d2eb7c5f871b24a463050f03275c00a78586b",
-    "news/acqulia_small.webp": "31212f360bc63f14abbb30ac037c73ddaff8522d1fc5c736a1f049896c53cc68",
     "news/ani.html": "9454eb82bdbed702e15baf61c607485a91216b890b2279f835cf140c8e129cfe",
     "news/ani.webp": "dc112374f2c1faf6a1f25d45060e7de59de0c57b85c849c3e5b892c9d507c8eb",
-    "news/finalstand_logoonly.png": "0e577020355e5ee41ffb6046ce98c7ac9968fd88deb94a1e64ff183d847dce42",
-    "news/icon_clyde_white_RGB.png": "3e862997885fc898199365b6907ddd71b9297e2a56b845fa9bfbbd3663600a36",
-    "news/index.html": "01e2d29d878333a8b5cf7e1ce358e062510bd9463cf164239918dd2e53367cc3",
-    "news/news.css": "53f3767645bf6086f32796b709193e2d12fde9f3fd5f43e535fd5c79aa2bb8bd",
+    "news/index.html": "231f166303d33912632a1a527096005fb4b5397f700da36b2650bfeb793468d4",
+    "news/news.css": "20871c622fcb79872f1895115ae39f8e989afb7582ebe59b648b96eb9a7f0b84",
     "news/overlord.webp": "2f30493748c209225e1794ea99f2ec90a13f96478bc7d62277dae0b92742577c",
     "news/quickplay.webp": "2deb411dafea219d3b660e7a8b4c0182ac36bf4a9794a8ffe45cf6655ff4422d",
     "news/starmap_bg.webp": "8f2dbd3fb8de70097c7e7fdebf880c5c21a9dfc5f6d256053e06c9a7895ae4a1",
-    "news/terminal.html": "a083f88ea4958ff4e681fab439d0e0cb589a31b8b7abcc0161d7b45900596115",
+    "news/terminal.html": "6ce0c06d39dcf0bb07a1c7057af31177b1532dbe3d2d86737ec701c30abd1020",
     "patreon_tile_community.webp": "ce218d9ac497432170ad8dec52b9fb51e19029ea017d848a5a04236f30c24630",
     "patreon_tile_heroes.webp": "4b977e9f7fa8b01a5a62765c3dad1041b6014412a546348927abd01af136695d",
     "patreon_tile_maps.webp": "c5eb854194206d4f2edc85e20bc59557606b3ca356630e812df981ba96d21582",
-    "story/acqulia.webp": "f8e68aadf7f4a095b45c0dd0d70d2eb7c5f871b24a463050f03275c00a78586b",
-    "story/news.css": "53f3767645bf6086f32796b709193e2d12fde9f3fd5f43e535fd5c79aa2bb8bd",
+    "story/news.css": "20871c622fcb79872f1895115ae39f8e989afb7582ebe59b648b96eb9a7f0b84",
     "story/starmap_bg.webp": "8f2dbd3fb8de70097c7e7fdebf880c5c21a9dfc5f6d256053e06c9a7895ae4a1",
-    "story/terminal.html": "a083f88ea4958ff4e681fab439d0e0cb589a31b8b7abcc0161d7b45900596115",
+    "story/terminal.html": "6ce0c06d39dcf0bb07a1c7057af31177b1532dbe3d2d86737ec701c30abd1020",
     "tauri.svg": "3f32698a9cb64f4d06d4df89ecb903418347589a17d297208a7f68741a8b5672",
-    "vite.svg": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    "vite.svg": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb",
+    "news/inquisition.webp": "6d11cafb5679e964e5c78533fb50c3a5cddd5b6ab92301e2e061db65ab6afa8e",
+    "news/finalstand_logo.webp": "dd103228de03960f7c150a780393189ae427d62ce67c98496d1a81cf2fba2d3f",
+    "story/inquisition.webp": "6d11cafb5679e964e5c78533fb50c3a5cddd5b6ab92301e2e061db65ab6afa8e"
   }
 }
