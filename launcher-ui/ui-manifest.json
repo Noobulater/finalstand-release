@@ -1,5 +1,5 @@
 {
-  "build": 1797884044113,
+  "build": 1798187772330,
   "minLauncher": "0.1.0",
   "files": {
     "assets/index-8lnkmAQd.js": "ecffca3e16dbb2f7a041b98f8c4944a522c21204b9593aca88e33a17a25b10d9",
@@ -41,14 +41,14 @@
     "news/overlord.webp": "2f30493748c209225e1794ea99f2ec90a13f96478bc7d62277dae0b92742577c",
     "news/quickplay.webp": "2deb411dafea219d3b660e7a8b4c0182ac36bf4a9794a8ffe45cf6655ff4422d",
     "news/starmap_bg.webp": "8f2dbd3fb8de70097c7e7fdebf880c5c21a9dfc5f6d256053e06c9a7895ae4a1",
-    "news/terminal.html": "9f9df1b60738333116f023106a05f3f5957187092129b39a3c443d26cc1cb3a6",
+    "news/terminal.html": "6ce0c06d39dcf0bb07a1c7057af31177b1532dbe3d2d86737ec701c30abd1020",
     "patreon_tile_community.webp": "ce218d9ac497432170ad8dec52b9fb51e19029ea017d848a5a04236f30c24630",
     "patreon_tile_heroes.webp": "4b977e9f7fa8b01a5a62765c3dad1041b6014412a546348927abd01af136695d",
     "patreon_tile_maps.webp": "c5eb854194206d4f2edc85e20bc59557606b3ca356630e812df981ba96d21582",
     "story/inquisition.webp": "6d11cafb5679e964e5c78533fb50c3a5cddd5b6ab92301e2e061db65ab6afa8e",
     "story/news.css": "20871c622fcb79872f1895115ae39f8e989afb7582ebe59b648b96eb9a7f0b84",
     "story/starmap_bg.webp": "8f2dbd3fb8de70097c7e7fdebf880c5c21a9dfc5f6d256053e06c9a7895ae4a1",
-    "story/terminal.html": "9f9df1b60738333116f023106a05f3f5957187092129b39a3c443d26cc1cb3a6",
+    "story/terminal.html": "6ce0c06d39dcf0bb07a1c7057af31177b1532dbe3d2d86737ec701c30abd1020",
     "tauri.svg": "3f32698a9cb64f4d06d4df89ecb903418347589a17d297208a7f68741a8b5672",
     "vite.svg": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
   }
