@@ -45,7 +45,7 @@
 
     /* Map above, terminal below */
     :root {
-      --terminal-height: clamp(180px, 36vh, 320px);
+      --terminal-height: clamp(144px, 28.8vh, 256px);
     }
 
     .screen {
@@ -773,29 +773,6 @@
       opacity: 0 !important;
     }
 
-    /* The warning, flashed over the middle of the map, in the lettering of the hail and the link */
-    .alarm {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      translate: -50% -50%;
-      padding: 0.45em 1.4em 0.45em 1.7em; /* the letter spacing adds room on the right */
-      background: radial-gradient(closest-side, rgba(0, 0, 0, 0.85) 45%, transparent);
-      color: #ff6266;
-      font-size: clamp(20px, 4.6cqw, 46px);
-      letter-spacing: 0.3em;
-      line-height: 1;
-      text-transform: uppercase;
-      white-space: nowrap;
-      text-shadow: 0 0 6px var(--crimson-hover);
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .alarm.flash {
-      animation: alarm 3.2s ease-out;
-    }
-
     /* Read-outs over the map: notches along the edges, light years down the side and the position in
        the sector */
     .hud {
@@ -1029,13 +1006,13 @@
     /* Room for two lines of the current size, so the speaker's name doesn't move while it types */
     .prompt {
       flex: none;
-      height: calc(var(--size, 48px) * 1.08 * 2);
+      height: calc(var(--size, 38px) * 1.08 * 2);
       margin: 0;
     }
 
     /* With a faint glow of its own colour, as on a screen */
     .message {
-      font-size: var(--size, 48px);
+      font-size: var(--size, 38px);
       font-weight: 600;
       line-height: 1.08;
       letter-spacing: 0.02em;
@@ -1056,7 +1033,7 @@
       display: none;
       gap: 0.4em;
       color: #fff;
-      font-size: clamp(20px, 3.4vw, 30px);
+      font-size: clamp(16px, 2.7vw, 24px);
       font-weight: 600;
       line-height: 1.2;
       letter-spacing: 0.02em;
@@ -1309,18 +1286,6 @@
       }
     }
 
-    @keyframes alarm {
-      from { opacity: 0; }
-      10% {
-        opacity: 1;
-        color: #fff;
-        text-shadow: 0 0 8px var(--red-text), 0 0 30px var(--crimson-hover);
-        scale: 1.12;
-      }
-      35%, 60% { opacity: 1; scale: 1; }
-      to { opacity: 0; }
-    }
-
     @keyframes flare {
       from { opacity: 0; scale: 0.1; }
       12% { opacity: 1; scale: 0.8; }
@@ -1373,7 +1338,6 @@
           </svg></button>
         <button class="star" style="--x: 42.3%; --y: 54.4%; --light: #c6a66e; --shade: #6b4e27"><span>Calderis</span></button>
       </div>
-      <div class="alarm" id="alarm" aria-hidden="true"></div>
       <div class="hud" aria-hidden="true">
         <div class="ruler-x"></div>
         <div class="ruler-y" id="ruler-y"></div>
@@ -1508,8 +1472,8 @@
     }
 
     // Each line is as large as it can be while it fits on two lines.
-    const MIN_SIZE = 20;
-    const MAX_SIZE = 52;
+    const MIN_SIZE = 16;
+    const MAX_SIZE = 42;
     const LINE_HEIGHT = 1.08;
     let shown = ""; // the whole of the line being typed
 
@@ -1528,10 +1492,8 @@
 
     addEventListener("resize", () => fit(shown));
 
-    /** Flash a warning over the map and bring up the Inquisition symbol with it. The symbol stays until the end of the story. */
+    /** Bring up the Inquisition symbol with a warning under it. It stays until the end of the story. */
     async function warn(text) {
-      $("alarm").textContent = text;
-      $("alarm").classList.add("flash");
       $("status").textContent = "";
       $("warning").classList.add("danger");
       await type($("status"), text, 35);
@@ -2742,7 +2704,6 @@
       stars[0].classList.remove("beacon");
       stars[0].classList.add("threat");
       clearTarget();
-      $("alarm").classList.remove("flash");
       setStorm(1);
       settle();
       show(null); // and the whole sector

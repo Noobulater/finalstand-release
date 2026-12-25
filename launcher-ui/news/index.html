@@ -366,12 +366,14 @@
     drawerToggle.addEventListener('click', () => setDrawer(!document.body.classList.contains('drawer-open')));
 
     // The launcher opens the drawer once the game is ready, and the story closes it when the
-    // player answers its hail. Both send { type: "finalstand-drawer", open }.
+    // player answers its hail. Both send { type: "finalstand-drawer", open }. The story's message goes on
+    // to the launcher, which then doesn't open the patch notes over it.
     window.addEventListener('message', (event) => {
       const fromLauncher = window.parent !== window && event.source === window.parent;
       const fromStory = event.source === iframe.contentWindow;
       if ((fromLauncher || fromStory) && event.data?.type === "finalstand-drawer") {
         setDrawer(Boolean(event.data.open));
+        if (fromStory && window.parent !== window) window.parent.postMessage(event.data, "*");
       }
     });
 
