@@ -1,0 +1,34 @@
+{
+  "name": "Final Stand",
+  "windowTitle": "Final Stand Launcher - Scenario Games",
+  "icon": "icon.webp",
+  "iconTitle": "Scenario Games",
+  "links": [
+    { "name": "Discord", "icon": "discord", "url": "https://discord.gg/sHh8XpHWvm" },
+    { "name": "ModDB", "icon": "moddb", "url": "https://www.moddb.com/mods/final-stand-mod-for-dow2-retribution" },
+    { "name": "Patreon", "icon": "patreon", "url": "https://www.patreon.com/c/ScenarioGames" }
+  ],
+  "support": {
+    "url": "https://www.patreon.com/c/ScenarioGames",
+    "title": "Play what's next, first",
+    "text": "Patrons keep Final Stand going, and get into new maps and heroes before anyone else.",
+    "perks": [
+      {
+        "title": "Play New Maps",
+        "description": "Get early access to work in progress (WIP) maps with objectives before they're released to the public.",
+        "image": "/patreon_tile_maps.webp"
+      },
+      {
+        "title": "Preview New Heroes",
+        "description": "Test and experience new heroes and units before they become available to everyone.",
+        "image": "/patreon_tile_heroes.webp"
+      },
+      {
+        "title": "Community Perks",
+        "description": "Exclusive Discord roles, special recognition in our community and access to the Dev Theatre where we discuss upcoming changes.",
+        "image": "/patreon_tile_community.webp"
+      }
+    ],
+    "plannedTools": ["Dev Items", "EXP Manager", "Wargear Manager", "Sandbox"]
+  }
+}

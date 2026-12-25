@@ -1,0 +1,30 @@
+{
+  "name": "Elite Mod",
+  "windowTitle": "Elite Mod Launcher",
+  "icon": "icon.webp",
+  "links": [
+    { "name": "ModDB", "icon": "moddb", "url": "https://www.moddb.com/mods/dawn-of-war-2-retribution-elite-mod" }
+  ],
+  "page": "news.html",
+  "colors": {
+    "bg": "#110e0b",
+    "surface": "#1a1510",
+    "raised": "#282019",
+    "raised-hover": "#33291f",
+    "line": "#352b21",
+    "line-strong": "#574636",
+    "text": "#f6efe4",
+    "text-soft": "#c9bca9",
+    "text-muted": "#9b8c78",
+    "accent": "#d9531a",
+    "accent-hover": "#ff9a26",
+    "accent-active": "#b8440f",
+    "accent-text": "#ffb454",
+    "accent-edge": "#ffd073",
+    "primary": "linear-gradient(#ffc63d, #ff9a26 55%, #ee6a1f)",
+    "primary-hover": "linear-gradient(#ffd460, #ffab45 55%, #f57c33)",
+    "on-primary": "#1d0d02",
+    "support": "linear-gradient(135deg, #3a1a0c, #6e2c10)",
+    "heart": "#ffb62e"
+  }
+}
