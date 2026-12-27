@@ -2,7 +2,7 @@
 Name = finalstand
 UIName = Final Stand
 Description = A sizeable and sustainable update to the last stand mode, unifying and expanding the last stand's mod landscape.
-ModVersion = 0.822
+ModVersion = 0.823
 ModFolder = finalstand
 ; Note: the engine mounts the following automat(g)icaly:
 ; 	movies:	GameAssets\Data\Movies
