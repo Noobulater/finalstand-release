@@ -2,3 +2,4 @@
 *.module binary
 *.exe binary
 *.chunk binary
+/final-stand-launcher.exe export-ignore
