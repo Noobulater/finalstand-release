@@ -45,7 +45,7 @@
 
     /* Map above, terminal below */
     :root {
-      --terminal-height: clamp(180px, 36vh, 320px);
+      --terminal-height: clamp(144px, 28.8vh, 256px);
     }
 
     .screen {
@@ -493,6 +493,18 @@
       animation: rift 1.8s ease-out var(--delay) both;
     }
 
+    /* Hailing the terminal, until it is answered: rings in its faction's colour, like a planet's beacon */
+    .ship.hailing {
+      opacity: 1;
+    }
+
+    .ship.hailing::after {
+      border-color: var(--faction);
+      box-shadow: 0 0 10px var(--faction);
+      opacity: 1;
+      animation: ping 1.8s ease-out infinite;
+    }
+
     /* Trading fire with an enemy */
     .ship.firing::before {
       animation: fire 0.2s ease-in-out 4;
@@ -773,29 +785,6 @@
       opacity: 0 !important;
     }
 
-    /* The warning, flashed over the middle of the map, in the lettering of the hail and the link */
-    .alarm {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      translate: -50% -50%;
-      padding: 0.45em 1.4em 0.45em 1.7em; /* the letter spacing adds room on the right */
-      background: radial-gradient(closest-side, rgba(0, 0, 0, 0.85) 45%, transparent);
-      color: #ff6266;
-      font-size: clamp(20px, 4.6cqw, 46px);
-      letter-spacing: 0.3em;
-      line-height: 1;
-      text-transform: uppercase;
-      white-space: nowrap;
-      text-shadow: 0 0 6px var(--crimson-hover);
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .alarm.flash {
-      animation: alarm 3.2s ease-out;
-    }
-
     /* Read-outs over the map: notches along the edges, light years down the side and the position in
        the sector */
     .hud {
@@ -1029,13 +1018,13 @@
     /* Room for two lines of the current size, so the speaker's name doesn't move while it types */
     .prompt {
       flex: none;
-      height: calc(var(--size, 48px) * 1.08 * 2);
+      height: calc(var(--size, 38px) * 1.08 * 2);
       margin: 0;
     }
 
     /* With a faint glow of its own colour, as on a screen */
     .message {
-      font-size: var(--size, 48px);
+      font-size: var(--size, 38px);
       font-weight: 600;
       line-height: 1.08;
       letter-spacing: 0.02em;
@@ -1056,7 +1045,7 @@
       display: none;
       gap: 0.4em;
       color: #fff;
-      font-size: clamp(20px, 3.4vw, 30px);
+      font-size: clamp(16px, 2.7vw, 24px);
       font-weight: 600;
       line-height: 1.2;
       letter-spacing: 0.02em;
@@ -1124,6 +1113,10 @@
 
     [data-speaker="terminal"] .speaker {
       color: #fff;
+    }
+
+    [data-speaker="ork"] {
+      color: #8fd630;
     }
 
     /* Inquisition symbol with a warning; appears once the storm has been located */
@@ -1309,18 +1302,6 @@
       }
     }
 
-    @keyframes alarm {
-      from { opacity: 0; }
-      10% {
-        opacity: 1;
-        color: #fff;
-        text-shadow: 0 0 8px var(--red-text), 0 0 30px var(--crimson-hover);
-        scale: 1.12;
-      }
-      35%, 60% { opacity: 1; scale: 1; }
-      to { opacity: 0; }
-    }
-
     @keyframes flare {
       from { opacity: 0; scale: 0.1; }
       12% { opacity: 1; scale: 0.8; }
@@ -1373,7 +1354,6 @@
           </svg></button>
         <button class="star" style="--x: 42.3%; --y: 54.4%; --light: #c6a66e; --shade: #6b4e27"><span>Calderis</span></button>
       </div>
-      <div class="alarm" id="alarm" aria-hidden="true"></div>
       <div class="hud" aria-hidden="true">
         <div class="ruler-x"></div>
         <div class="ruler-y" id="ruler-y"></div>
@@ -1508,8 +1488,8 @@
     }
 
     // Each line is as large as it can be while it fits on two lines.
-    const MIN_SIZE = 20;
-    const MAX_SIZE = 52;
+    const MIN_SIZE = 16;
+    const MAX_SIZE = 42;
     const LINE_HEIGHT = 1.08;
     let shown = ""; // the whole of the line being typed
 
@@ -1528,10 +1508,8 @@
 
     addEventListener("resize", () => fit(shown));
 
-    /** Flash a warning over the map and bring up the Inquisition symbol with it. The symbol stays until the end of the story. */
+    /** Bring up the Inquisition symbol with a warning under it. It stays until the end of the story. */
     async function warn(text) {
-      $("alarm").textContent = text;
-      $("alarm").classList.add("flash");
       $("status").textContent = "";
       $("warning").classList.add("danger");
       await type($("status"), text, 35);
@@ -2542,7 +2520,7 @@
       clear: { run: () => $("log").replaceChildren() },
       help: {
         run() {
-          addLine(Object.entries(commands).filter(([, { hidden }]) => !hidden).map(([name, { usage }]) => usage ?? name).join("  |  "));
+          addLine(Object.entries(commands).filter(([, { hidden, unlisted }]) => !hidden && !unlisted).map(([name, { usage }]) => usage ?? name).join("  |  "));
           return "Tab completes a command, Up brings back the last one.";
         }
       },
@@ -2552,8 +2530,9 @@
 
     async function runCommand(line) {
       const [, name, text] = line.match(/^(\S+)\s*(.*)$/);
-      const command = Object.hasOwn(commands, name) ? commands[name] : null;
-      if (!command) return `Invalid command: ${name}`;
+      const plain = name.replace(/!+$/, "").replace(/^wa{2,}gh$/, "waaagh"); // "waagh!" works too, see receiveHail
+      const command = Object.hasOwn(commands, plain) ? commands[plain] : null;
+      if (!command) return refuse ? refuse() : `Invalid command: ${name}`;
       if (!command.planet) return command.run(text);
       const star = findPlanet(text);
       if (star) return command.run(star);
@@ -2565,11 +2544,11 @@
       if (!text) return [];
       return Object.entries(commands)
         .filter(([, { hidden }]) => !hidden)
-        .flatMap(([name, { planet }]) => {
-          if (!planet) return [name];
+        .flatMap(([name, { planet, usage }]) => {
+          if (!planet) return [usage ?? name];
           return text.startsWith(`${name} `) ? stars.map((star) => `${name} ${planetName(star).toLowerCase()}`) : [`${name} `];
         })
-        .filter((option) => option.startsWith(text));
+        .filter((option) => option.toLowerCase().startsWith(text));
     }
 
     let options = []; // completions of what the player typed; Tab goes through them
@@ -2619,7 +2598,8 @@
 
     $("prompt").addEventListener("submit", async (event) => {
       event.preventDefault();
-      const line = $("command").value.trim().toLowerCase();
+      const typed = $("command").value.trim();
+      const line = typed.toLowerCase();
       if ($("command").readOnly) return;
       if (!line) return leavePlanet(); // Enter on its own shows the whole sector
       commandUsed = true;
@@ -2627,7 +2607,7 @@
       recalled = history.length;
       fillIn("");
       suggest();
-      addLine(`> ${line}`);
+      addLine(`> ${typed}`);
       $("command").readOnly = true; // one at a time, as a scan takes a moment
       const answer = await runCommand(line);
       $("command").readOnly = false;
@@ -2713,14 +2693,80 @@
       finish();
     }
 
+    /* An easter egg for whoever has seen the whole story, without skipping it. Some time later an Ork ship hails the
+       terminal, to ask whether an Ork is there, and the augur recommends the reply. Only that hint and Tab help with
+       it: `help` doesn't list it. Whoever sends it gets an unlock code for the launcher's progression page, which only
+       accepts the code from then on: this page tells it that the player has answered. At anything
+       else that isn't a command, the Orks hang up, and also without a reply, once they have asked for it with every
+       reminder. They only hail once. Before and after that, the terminal doesn't know the reply. */
+    const HAIL_DELAY = location.port === "1420" ? 30000 : 120000 + 60000 * Math.random(); // sooner in `tauri dev`, for tests
+    const REPLY_WINDOW = 120000; // the reminders are spread evenly over it
+    const REMINDERS = ["Oi Crooza, respond! Boss sayz so!", "Is dis fing on?", "Mek 'eads neva git fingz work'n, If youz see dis respond!"];
+    let refuse = null; // what the Orks do at a wrong reply, while they wait for one
+
+    async function receiveHail() {
+      await sleep(HAIL_DELAY);
+      const say = (speaker, text) => type(addLine("", speaker), text, TYPE_SPEED);
+      const caller = pick(idle().filter((slot) => slot.faction === "orks"), Math.random);
+      const ship = caller?.ship;
+      if (caller) {
+        caller.busy = true; // it stays where it is
+        ship.classList.add("hailing");
+        select(null);
+        exploring = true;
+        zoomTo(caller.x, caller.y);
+      }
+      const camera = $("map").style.cssText;
+
+      function stopWaiting() {
+        refuse = null;
+        delete commands.waaagh;
+        $("warning").classList.remove("danger");
+      }
+      /** The Ork's last words, and he is gone. The map shows the whole sector again if the player hasn't moved it. */
+      async function hangUp(lastWords) {
+        stopWaiting();
+        await say("ork", lastWords);
+        await sleep(DOT);
+        await say("terminal", "Link lost. Ork vessel disconnected.");
+        ship?.classList.remove("hailing");
+        if (caller && caller.ship === ship) caller.busy = false;
+        if ($("map").style.cssText === camera) leavePlanet();
+      }
+      const closing = "Wait dis a humie line! Hey Humie, We'z gonna krump ya!";
+      refuse = () => hangUp("Zog it! Itz da humiez! Oi Humie, We'z comin' to Krump ya!");
+      commands.waaagh = {
+        usage: "WAAAGH",
+        unlisted: true,
+        async run() {
+          stopWaiting();
+          if (window.parent !== window) window.parent.postMessage({ type: "finalstand-code", code: "GreenIzBest" }, "*");
+          await say("ork", "Da boss iz tell'un all da crooza's dat da pass code Iz GreenIzBest");
+          sleep(2500).then(() => hangUp(closing)); // the player can go on meanwhile
+        }
+      };
+
+      warn("Incoming hail");
+      await say("ork", "Oi! Iz you'z an ork?");
+      await sleep(DOT);
+      if (refuse) await say("augur", "Ork hail received. Recommended reply to confirm: WAAAGH");
+      for (const reminder of [...shuffled(REMINDERS, Math.random), null]) {
+        await sleep(REPLY_WINDOW / (REMINDERS.length + 1));
+        if (!refuse) return;
+        if (reminder) say("ork", reminder); // the time goes on while it is typed
+      }
+      hangUp(closing);
+    }
+
     /** The story is over, or was skipped: the terminal takes commands. */
-    async function finish() {
+    async function finish(skipped) {
       $("warning").classList.remove("danger");
       patrol();
       setSpeaker("terminal");
       $("prompt").classList.add("ready");
       $("command").disabled = false;
       $("command").focus({ preventScroll: true });
+      if (!skipped) receiveHail();
 
       // Pull back so that every planet can be reached, unless the player is looking around.
       await sleep(9000);
@@ -2742,7 +2788,6 @@
       stars[0].classList.remove("beacon");
       stars[0].classList.add("threat");
       clearTarget();
-      $("alarm").classList.remove("flash");
       setStorm(1);
       settle();
       show(null); // and the whole sector
@@ -2753,7 +2798,7 @@
       for (const { speaker, text } of story) {
         if (text !== "...") addLine(text, speaker);
       }
-      finish();
+      finish(true);
     }
 
     // Enter skips the story, from the hail on, and after it shows the whole sector. On the focused

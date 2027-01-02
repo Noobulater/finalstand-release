@@ -366,19 +366,22 @@
     drawerToggle.addEventListener('click', () => setDrawer(!document.body.classList.contains('drawer-open')));
 
     // The launcher opens the drawer once the game is ready, and the story closes it when the
-    // player answers its hail. Both send { type: "finalstand-drawer", open }.
+    // player answers its hail. Both send { type: "finalstand-drawer", open }. The story's message goes on
+    // to the launcher, which then doesn't open the patch notes over it.
     window.addEventListener('message', (event) => {
       const fromLauncher = window.parent !== window && event.source === window.parent;
       const fromStory = event.source === iframe.contentWindow;
       if ((fromLauncher || fromStory) && event.data?.type === "finalstand-drawer") {
         setDrawer(Boolean(event.data.open));
+        if (fromStory && window.parent !== window) window.parent.postMessage(event.data, "*");
       }
     });
 
-    // Initial load. The launcher adds #terminal.html to start on the story.
-    const initialUrl = location.hash === "#terminal.html" ? "terminal.html" : "0.8.html";
+    // Initial load. The launcher adds #terminal.html to start on the story, or the page of a patch, like #0.5.html.
+    const cardOf = (url) => Array.from(cards).find(c => c.dataset.url === url);
     // The drawer starts collapsed; the logo or the launcher opens it.
-    const initialCard = Array.from(cards).find(c => c.dataset.url === initialUrl);
+    const initialCard = cardOf(location.hash.slice(1)) ?? cardOf("0.8.html");
+    const initialUrl = initialCard?.dataset.url;
 
     if (initialCard) {
       initialCard.classList.add("active");

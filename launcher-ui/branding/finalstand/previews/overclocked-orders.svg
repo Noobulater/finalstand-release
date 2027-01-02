@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="still" viewBox="0 0 760 560" font-family="'Segoe UI Variable Text', 'Segoe UI', sans-serif">
+  <!-- Slowed down 10 times: the line crosses 400 ms in 4 of the 8 seconds. The order comes at 115 ms. The normal game carries it out with the update at 200 ms, the overclocked one with the update at 125 ms. -->
+  <style>
+    .head { animation: head 8s linear infinite; }
+    .click, .wait, .done { animation: 8s ease-out infinite; transform-box: fill-box; }
+    .click { transform-origin: center; animation-name: click; }
+    .wait { transform-origin: left; animation-timing-function: linear; }
+    .slow .wait { animation-name: slow-wait; }
+    .fast .wait { animation-name: fast-wait; }
+    .done { transform-origin: center; }
+    .slow .done { animation-name: slow-done; }
+    .fast .done { animation-name: fast-done; }
+    @keyframes head { 0%, 5% { transform: none; opacity: 1; } 55% { transform: translateX(680px); opacity: 1; } 57%, 98% { transform: translateX(680px); opacity: 0; } 98.1% { transform: none; opacity: 0; } }
+    @keyframes click { 0%, 19.3% { opacity: 0; transform: scale(2.2); } 21%, 95% { opacity: 1; transform: none; } 98%, 100% { opacity: 0; } }
+    @keyframes slow-wait { 0%, 19.375% { transform: scaleX(0); } 30%, 95% { transform: none; opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes fast-wait { 0%, 19.375% { transform: scaleX(0); } 20.625%, 95% { transform: none; opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes slow-done { 0%, 30% { opacity: 0; transform: scale(.4); } 32% { opacity: 1; transform: scale(1.15); } 34%, 95% { opacity: 1; transform: none; } 98%, 100% { opacity: 0; } }
+    @keyframes fast-done { 0%, 20.6% { opacity: 0; transform: scale(.4); } 22.6% { opacity: 1; transform: scale(1.15); } 24.6%, 95% { opacity: 1; transform: none; } 98%, 100% { opacity: 0; } }
+    :target * { animation: none; } /* as orders.svg#still, for players who have motion switched off */
+    :target .head { display: none; }
+  </style>
+  <defs>
+    <linearGradient id="window" x2="0" y2="1"><stop stop-color="#1d1626"/><stop offset="1" stop-color="#120e17"/></linearGradient>
+    <path id="tick" d="M0-24V24"/>
+  </defs>
+  <rect x="14" y="14" width="732" height="532" rx="18" fill="url(#window)" fill-opacity=".97" stroke="#9a5fe0" stroke-opacity=".55" stroke-width="2"/>
+  <g class="slow" transform="translate(40 0)">
+    <text y="72" font-size="30" font-weight="650" fill="#f0f0f0">Normal game</text>
+    <text x="680" y="72" font-size="26" fill="#b3a9bf" text-anchor="end">10 updates a second</text>
+    <path d="M0 160H680" stroke="#fff" stroke-opacity=".2" stroke-width="4"/>
+    <g stroke="#cfc6d9" stroke-width="5" stroke-linecap="round" transform="translate(0 160)"><use href="#tick"/><use href="#tick" x="170"/><use href="#tick" x="340"/><use href="#tick" x="510"/><use href="#tick" x="680"/></g>
+    <rect class="wait" x="195.5" y="149" width="144.5" height="22" fill="#d8474c"/>
+    <g class="done"><circle cx="340" cy="160" r="21" fill="#d8474c"/><path d="M331 160l7 7 12-14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <text class="done" x="340" y="228" font-size="30" font-weight="650" fill="#ff8f92" text-anchor="middle">after 85 ms</text>
+  </g>
+  <path d="M40 280H720" stroke="#9a5fe0" stroke-opacity=".3" stroke-width="2"/>
+  <g class="fast" transform="translate(40 0)">
+    <text y="336" font-size="30" font-weight="650" fill="#d5b5ff">Overclocked</text>
+    <text x="680" y="336" font-size="26" fill="#b3a9bf" text-anchor="end">40 updates a second</text>
+    <path d="M0 424H680" stroke="#fff" stroke-opacity=".2" stroke-width="4"/>
+    <g stroke="#b98af5" stroke-width="5" stroke-linecap="round" transform="translate(0 424)"><use href="#tick"/><use href="#tick" x="42.5"/><use href="#tick" x="85"/><use href="#tick" x="127.5"/><use href="#tick" x="170"/><use href="#tick" x="212.5"/><use href="#tick" x="255"/><use href="#tick" x="297.5"/><use href="#tick" x="340"/><use href="#tick" x="382.5"/><use href="#tick" x="425"/><use href="#tick" x="467.5"/><use href="#tick" x="510"/><use href="#tick" x="552.5"/><use href="#tick" x="595"/><use href="#tick" x="637.5"/><use href="#tick" x="680"/></g>
+    <rect class="wait" x="195.5" y="413" width="17" height="22" fill="#d5b5ff"/>
+    <g class="done"><circle cx="212.5" cy="424" r="21" fill="#7f45bd"/><path d="M203.5 424l7 7 12-14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <text class="done" x="212.5" y="492" font-size="30" font-weight="650" fill="#d5b5ff" text-anchor="middle">after 10 ms</text>
+  </g>
+  <g class="click">
+    <path d="M235.5 124V452" stroke="#fff" stroke-width="3" stroke-dasharray="3 9" stroke-linecap="round"/>
+    <text x="235.5" y="112" font-size="26" fill="#fff" text-anchor="middle">Your order</text>
+  </g>
+  <path class="head" d="M40 128V192M40 392V456" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+</svg>

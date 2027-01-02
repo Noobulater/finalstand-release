@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="still" viewBox="0 0 760 560" font-family="'Segoe UI Variable Text', 'Segoe UI', sans-serif">
+  <!-- In real time: the order comes after 1 of the 8 seconds. The first shot at the new target follows 2.4 s later in the normal game and 0.5 s later in the overclocked one. -->
+  <style>
+    .bar, .time, .order { animation: 8s linear infinite; transform-box: fill-box; }
+    .bar { transform-origin: left; }
+    .time { transform-origin: left; animation-timing-function: ease-out; }
+    .order { animation-name: order; }
+    .slow .bar { animation-name: slow; }
+    .fast .bar { animation-name: fast; }
+    .slow .time { animation-name: slow-time; }
+    .fast .time { animation-name: fast-time; }
+    @keyframes order { 0%, 11% { opacity: 0; } 12.5%, 95% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes slow { 0%, 12.5% { transform: scaleX(0); opacity: 1; } 42.5%, 95% { transform: none; opacity: 1; } 98%, 100% { transform: none; opacity: 0; } }
+    @keyframes fast { 0%, 12.5% { transform: scaleX(0); opacity: 1; } 18.75%, 95% { transform: none; opacity: 1; } 98%, 100% { transform: none; opacity: 0; } }
+    @keyframes slow-time { 0%, 42.5% { opacity: 0; transform: scale(.7); } 44.5% { opacity: 1; transform: scale(1.1); } 46.5%, 95% { opacity: 1; transform: none; } 98%, 100% { opacity: 0; } }
+    @keyframes fast-time { 0%, 18.75% { opacity: 0; transform: scale(.7); } 20.75% { opacity: 1; transform: scale(1.1); } 22.75%, 95% { opacity: 1; transform: none; } 98%, 100% { opacity: 0; } }
+    :target * { animation: none; } /* as targets.svg#still, for players who have motion switched off */
+  </style>
+  <defs>
+    <linearGradient id="window" x2="0" y2="1"><stop stop-color="#1d1626"/><stop offset="1" stop-color="#120e17"/></linearGradient>
+    <linearGradient id="fast"><stop stop-color="#6b38a3"/><stop offset="1" stop-color="#b98af5"/></linearGradient>
+    <linearGradient id="slow"><stop stop-color="#7d2226"/><stop offset="1" stop-color="#d8474c"/></linearGradient>
+  </defs>
+  <rect x="14" y="14" width="732" height="532" rx="18" fill="url(#window)" fill-opacity=".97" stroke="#9a5fe0" stroke-opacity=".55" stroke-width="2"/>
+  <g class="order" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><circle cx="68" cy="66" r="17"/><path d="M68 40v14M68 78v14M42 66h14M80 66h14"/></g>
+  <text class="order" x="112" y="76" font-size="30" font-weight="650" fill="#fff">New target!</text>
+  <path d="M40 116H720" stroke="#9a5fe0" stroke-opacity=".3" stroke-width="2"/>
+  <g class="slow">
+    <text x="40" y="180" font-size="28" fill="#cfc6d9">Normal game</text>
+    <rect x="40" y="204" width="540" height="76" rx="10" fill="#fff" fill-opacity=".07"/>
+    <rect class="bar" x="40" y="204" width="540" height="76" rx="10" fill="url(#slow)"/>
+    <text class="time" x="600" y="260" font-size="46" font-weight="700" fill="#ff8f92">2.4 s</text>
+  </g>
+  <g class="fast">
+    <text x="40" y="364" font-size="28" font-weight="650" fill="#d5b5ff">Overclocked</text>
+    <rect x="40" y="388" width="540" height="76" rx="10" fill="#fff" fill-opacity=".07"/>
+    <rect class="bar" x="40" y="388" width="112.5" height="76" rx="10" fill="url(#fast)"/>
+    <text class="time" x="174" y="444" font-size="46" font-weight="700" fill="#d5b5ff">0.5 s</text>
+  </g>
+  <text x="40" y="516" font-size="25" fill="#b3a9bf">Time until the first shot at the new target</text>
+</svg>

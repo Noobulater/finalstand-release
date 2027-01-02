@@ -1,34 +1,492 @@
 {
   "name": "Final Stand",
-  "windowTitle": "Final Stand Launcher - Scenario Games",
+  "windowTitle": "Final Stand Launcher - Scenario Labs",
   "icon": "icon.webp",
-  "iconTitle": "Scenario Games",
   "links": [
     { "name": "Discord", "icon": "discord", "url": "https://discord.gg/sHh8XpHWvm" },
     { "name": "ModDB", "icon": "moddb", "url": "https://www.moddb.com/mods/final-stand-mod-for-dow2-retribution" },
-    { "name": "Patreon", "icon": "patreon", "url": "https://www.patreon.com/c/ScenarioGames" }
+    { "name": "Patreon", "icon": "patreon", "url": "https://www.patreon.com/c/ScenarioGames", "hidden": true }
   ],
   "support": {
     "url": "https://www.patreon.com/c/ScenarioGames",
+    "service": "https://pay.scenario-labs.net",
+    "cancel": "https://billing.stripe.com/p/login/bJe9ATaKyeIR4tp4Y57g400",
+    "plans": [
+      { "id": "month", "offer": "Supporter", "until": "elena", "undatedTag": "Offer Ends 30 Days After Elena", "tag": "Offer Ends {date}", "priceOf": "month", "usualOf": "month_later", "per": "a month", "text": "{price} is your price for good, even after a break! New supporters pay {usual} once the offer ends. Perks work offline until the next content release (like 0.8 to 0.9).", "back": { "text": "Welcome back! {price} is your price for good. Perks work offline until the next content release (like 0.8 to 0.9)." }, "gift": { "per": "once", "text": "One month of Supporter Access for your friend. It's a single payment, so nobody ends up with a subscription!" } },
+      { "id": "month", "offer": "Supporter", "after": "elena", "priceOf": "month_later", "per": "a month", "text": "Play new heroes and maps before anyone else. Perks work offline until the next content release (like 0.8 to 0.9).", "gift": { "per": "once", "text": "One month of Supporter Access for your friend. It's a single payment, so nobody ends up with a subscription!" } },
+      { "id": "year", "default": true, "name": "Supporter Year Pass", "until": "boost", "again": "elena", "undatedTag": "On Sale for 30 Days", "tag": "Gone After {date}", "priceOf": "year", "per": "once", "text": "For those who want to see the project thrive and know they'll be sticking around! {free}! Ends by itself.", "gift": { "text": "A whole year of Supporter Access for your friend! {free}! Ends by itself." } }
+    ],
     "title": "Play what's next, first",
-    "text": "Patrons keep Final Stand going, and get into new maps and heroes before anyone else.",
+    "text": "Supporters get new heroes and maps before anyone else, with Discord roles and the Dev Theatre on top.",
+    "background": "backdrop-supporter.webp",
+    "disclaimer": "Hey y'all, Grimm and team here!\nYour contributions keep us focused on making content that is unique, innovative and most importantly fun! Check out what has already been made thanks to the vote of confidence from our community!",
     "perks": [
       {
-        "title": "Play New Maps",
-        "description": "Get early access to work in progress (WIP) maps with objectives before they're released to the public.",
-        "image": "/patreon_tile_maps.webp"
+        "mark": "Preview",
+        "title": "New Heroes",
+        "description": "Play the Warboss today. Three more heroes are in the works.",
+        "previews": [
+          {
+            "title": "Warboss",
+            "tag": "Alpha testing, disables experience gain",
+            "text": "Da Big Boss Knowz Best! Our first hero able to COMMAND his massive mob of boyz to Krump any git who crosses his path!",
+            "image": "previews/warboss.webp",
+            "icon": "hero-warboss.webp",
+            "ready": true
+          },
+          {
+            "title": "Magos Dominus",
+            "tag": "Playable Concept coming soon",
+            "text": "A hero of the Adeptus Mechanicus. Take a first look in the hero menu.",
+            "image": "previews/magos.webp",
+            "icon": "hero-magos.webp"
+          },
+          {
+            "title": "Sister Elena",
+            "tag": "Playable Concept coming soon",
+            "text": "Wield Faith and Fervor to cut down the foes of mankind!",
+            "image": "previews/sister-elena.webp",
+            "icon": "hero-sister-elena.webp"
+          },
+          {
+            "title": "Warp Herald",
+            "tag": "Playable Concept coming soon",
+            "text": "A faithful recreation of the Sorcerer from the original Last Stand.",
+            "image": "previews/warp-herald.webp",
+            "icon": "hero-warp-herald.webp"
+          }
+        ]
       },
       {
-        "title": "Preview New Heroes",
-        "description": "Test and experience new heroes and units before they become available to everyone.",
-        "image": "/patreon_tile_heroes.webp"
+        "mark": "Play",
+        "title": "New Maps",
+        "description": "Early access to work-in-progress maps with objectives, before they're released.",
+        "previews": [
+          {
+            "title": "The Chosen Battleground",
+            "text": "Chaos marches out of its portals onto volcanic ground.",
+            "image": "previews/chosen-battleground.webp"
+          },
+          {
+            "title": "The Judgement of Carrion",
+            "text": "The decks of a space hulk. It's the largest of the new maps.",
+            "image": "previews/judgement-of-carrion.webp"
+          },
+          {
+            "title": "Da Orkz Station",
+            "text": "The orks have moved into a station on the ice, with turrets and a tellyporta.",
+            "image": "previews/da-orkz-station.webp"
+          },
+          {
+            "title": "The Glacial Burial",
+            "text": "Old statues and heavy gates in deep snow.",
+            "image": "previews/glacial-burial.webp"
+          }
+        ]
       },
       {
-        "title": "Community Perks",
-        "description": "Exclusive Discord roles, special recognition in our community and access to the Dev Theatre where we discuss upcoming changes.",
-        "image": "/patreon_tile_community.webp"
+        "mark": "Create",
+        "title": "Supporter Lobbies",
+        "description": "Share your heroes and maps with everyone you host, even if they aren't supporters.",
+        "previews": [
+          {
+            "title": "Everyone gets to play",
+            "text": "Whoever joins you can pick the Warboss and play the new maps, without a file of their own.",
+            "image": "previews/lobby-backdrop.webp",
+            "panel": "previews/lobby-players.webp"
+          },
+          {
+            "title": "Your name on the lobby",
+            "text": "Everyone who joins sees who unlocked the new maps and heroes.",
+            "image": "previews/lobby-backdrop.webp",
+            "panel": "previews/lobby-credit.webp"
+          }
+        ]
       }
     ],
-    "plannedTools": ["Dev Items", "EXP Manager", "Wargear Manager", "Sandbox"]
+    "creators": {
+      "title": "Support the Creators!",
+      "summary": "Pledge Your Support",
+      "text": "Final Stand is free to play, keep us motivated and creating!",
+      "ownedText": "This mod is still going thanks to you!",
+      "background": "backdrop-perks.webp",
+      "previews": [
+        { "title": "Sister Elena, in the works. Supporters play her first.", "image": "previews/open-elena.webp", "position": "32%" },
+        { "title": "The Chosen Battleground", "image": "previews/chosen-battleground.webp" },
+        { "title": "The Warboss", "image": "previews/open-warboss.webp", "position": "15%" },
+        { "title": "Da Orkz Station", "image": "previews/open-station.webp" },
+        { "title": "The Glacial Burial", "image": "previews/glacial-burial.webp" },
+        { "title": "The Judgement of Carrion", "image": "previews/judgement-of-carrion.webp", "position": "left" },
+        { "title": "The Meridian Cult", "image": "previews/open-meridian.webp" }
+      ],
+      "disclaimer": "Pledges are voluntary and given in good faith to the creators, so that we can continue to grow the community, commission new art, and stay motivated to give you our best!"
+    },
+    "timeline": {
+      "background": "backdrop-perks.webp",
+      "years": [
+        {
+          "year": "2024",
+          "title": "We FIXED The Last Stand",
+          "summary": "Changed The Last Stand Forever",
+          "text": "Its maps and heroes were set in stone. Until we came along.",
+          "perks": [
+            {
+              "mark": "New Maps. New Heroes.",
+              "big": true,
+              "date": "December",
+              "description": "The Last Stand couldn't have more of either. We cracked it open, and wrote our own launcher to make it work.",
+              "previews": [
+                { "title": "The Last Stand, unlocked", "image": "previews/2024-fixed.webp" }
+              ]
+            },
+            {
+              "mark": "Final Stand Is Out",
+              "notes": ["0.1"],
+              "date": "December",
+              "description": "The first release, just in time for Christmas, with our first new map: The Calderis Aftermath.",
+              "previews": [
+                { "title": "Version 0.1", "image": "previews/2024-release.webp" },
+                { "title": "The Calderis Aftermath", "image": "previews/2024-calderis.webp" }
+              ]
+            },
+            {
+              "mark": "Guard Aux",
+              "notes": ["0.2"],
+              "date": "December",
+              "description": "Our second new map, only days later.",
+              "previews": [
+                { "title": "Guard Aux", "image": "previews/2024-guard-aux.webp" }
+              ]
+            },
+            {
+              "mark": "Proof of New Heroes",
+              "date": "December",
+              "description": "The Warboss takes the field on New Year's Eve. The race was on.",
+              "previews": [
+                { "title": "The first Warboss", "tag": "December 31, 2024", "image": "previews/2024-warboss.webp" }
+              ]
+            }
+          ]
+        },
+        {
+          "year": "2025",
+          "title": "Final Stand in 2025",
+          "summary": "Exploring the Possibilities",
+          "text": "Year one: over 100 of you on Discord in the first month",
+          "perks": [
+            {
+              "mark": "Bots and Alpha Launch",
+              "notes": ["0.3", "0.35", "0.4"],
+              "date": "January – February",
+              "description": "AI companions, join codes, better minibosses, a new wave 20 and a rework of Unshakeable.",
+              "previews": [
+                { "title": "Version 0.3", "image": "previews/2025-bots.webp" },
+                { "title": "Version 0.4", "image": "previews/2025-shakeup.webp" }
+              ]
+            },
+            {
+              "mark": "Meridian Cult",
+              "notes": ["0.5"],
+              "date": "March",
+              "description": "Support a Genestealer Cult on Meridian, with its own level design and 10 new waves.",
+              "previews": [
+                { "title": "Version 0.5", "image": "previews/2025-meridian.webp" }
+              ]
+            },
+            {
+              "mark": "Warp Anomalies",
+              "notes": ["0.6"],
+              "date": "June",
+              "description": "Prestige wargear, five new enemies and a new wave 20 for Anvil of Khorne.",
+              "previews": [
+                { "title": "Version 0.6", "image": "previews/2025-anomalies.webp" }
+              ]
+            },
+            {
+              "mark": "Early Access Maps",
+              "date": "September",
+              "description": "The Chosen Battleground and more open in early access, and the waves of Anvil of Khorne are reworked.",
+              "previews": [
+                { "title": "The Chosen Battleground", "image": "previews/chosen-battleground.webp" },
+                { "title": "Da Orkz Station", "image": "previews/da-orkz-station.webp" },
+                { "title": "Anvil of Khorne", "image": "previews/2025-anvil.webp" }
+              ]
+            },
+            {
+              "mark": "First Anniversary",
+              "notes": ["ani"],
+              "date": "December",
+              "description": "New wargear for every single hero, to celebrate one year of Final Stand.",
+              "previews": [
+                { "title": "Anniversary Update", "image": "previews/2025-anniversary.webp" }
+              ]
+            }
+          ]
+        },
+        {
+          "year": "2026",
+          "title": "Final Stand in 2026",
+          "summary": "Laying the Foundation",
+          "text": "Year two: reviving a hero and unlocking the game's core",
+          "perks": [
+            {
+              "mark": "Custom Assets Unlocked",
+              "date": "February",
+              "description": "We built a workflow that brings our own assets into the game. Now we can add entirely new content.",
+              "previews": [
+                { "title": "Sister Elena", "image": "previews/sister-elena.webp" }
+              ]
+            },
+            {
+              "mark": "Quickplay",
+              "notes": ["0.7"],
+              "date": "July",
+              "description": "A random map with one of four new wave sets, and Three Bridges, a map made by the community.",
+              "previews": [
+                { "title": "Version 0.7", "image": "previews/2026-quickplay.webp" }
+              ]
+            },
+            {
+              "mark": "The Overlord",
+              "notes": ["0.8"],
+              "date": "November",
+              "description": "The Necron Overlord, completely reworked. He was one of the most neglected heroes in the game.",
+              "previews": [
+                { "title": "Version 0.8", "image": "previews/2026-overlord.webp" }
+              ]
+            },
+            {
+              "mark": "Second Anniversary",
+              "date": "December",
+              "description": "A new lobby: play with friends, with AI allies or on your own, even without a connection.",
+              "previews": [
+                { "title": "Version 0.82", "image": "previews/2026-lobby.webp" }
+              ]
+            },
+            {
+              "mark": "Shared Lobbies",
+              "date": "December",
+              "description": "One host brings the Warboss and early access maps, and everyone who joins gets to play them.",
+              "previews": [
+                { "title": "Everyone gets to play", "image": "previews/lobby-backdrop.webp", "panel": "previews/lobby-players.webp" },
+                { "title": "The Judgement of Carrion", "image": "previews/judgement-of-carrion.webp" },
+                { "title": "The Glacial Burial", "image": "previews/glacial-burial.webp" }
+              ]
+            }
+          ]
+        },
+        {
+          "year": "2027",
+          "title": "Final Stand in 2027",
+          "summary": "The Last Stand, Fully Realized",
+          "text": "No more experiments, it's all about content this year!",
+          "note": "Timeline subject to change based on our community's wants and Tzeentch's favor!",
+          "perks": [
+            {
+              "mark": "Two Sisters",
+              "description": "Sister Elena reunites with her eldest Sister, who has given herself over to a particular Chaos god...",
+              "previews": [
+                { "title": "Sister Elena", "tag": "Original artwork by Grimm", "tagStyle": "grey", "image": "previews/sister-elena.webp" },
+                { "title": "The eldest Sister", "image": "previews/eldest-sister.webp" }
+              ]
+            },
+            {
+              "mark": "For Gork AND Mork",
+              "description": "The Mekboy gets a rework, and the Warboss is released to everyone.",
+              "previews": [
+                { "title": "Mekboy", "tag": "Rework", "image": "previews/mekboy.webp" },
+                { "title": "Warboss", "tag": "Public release", "image": "previews/warboss.webp" }
+              ]
+            },
+            {
+              "mark": "Hive Tyrant Primal Evolution",
+              "description": "The Mekboy isn't the only one: the Hive Tyrant is getting a rework too.",
+              "previews": [
+                { "title": "Hive Tyrant", "tag": "Rework", "image": "previews/hive-tyrant.webp" }
+              ]
+            },
+            {
+              "mark": "New Ways to Fight. New Ways to Die.",
+              "description": "Face each other in our innovative PvP, and take on Raids like nothing The Last Stand has seen.",
+              "previews": [
+                { "title": "PvP", "image": "previews/pvp.webp" },
+                { "title": "Raids", "image": "previews/raid.webp" }
+              ]
+            },
+            {
+              "mark": "Community Voted Maps and Heroes",
+              "description": "Currently being discussed. See Discord for more details on who and where is to come, and cast your vote!",
+              "previews": [
+                { "title": "Maps", "image": "previews/da-orkz-station.webp" },
+                { "title": "Hero concepts", "image": "previews/warp-herald.webp" }
+              ]
+            }
+          ]
+        },
+        {
+          "year": "2028",
+          "locked": "This one is up to you! Come support us and make it possible!"
+        }
+      ]
+    },
+    "follow": {
+      "title": "Final Stand Progression",
+      "text": "Got an unlock code? Enter it here to wear our emblem in battle!",
+      "background": "backdrop-perks.webp",
+      "cosmetics": [
+        {
+          "title": "Winged Emblem",
+          "description": "Shoulder badge",
+          "image": "cosmetic-badge.webp",
+          "unlock": "badge fs_winged_f",
+          "tag": "Unlock code",
+          "unlockedTag": "Unlocked",
+          "unlockedAction": "Pick it in the Army Painter",
+          "promo": "GreenIzBest"
+        }
+      ]
+    },
+    "lab": {
+      "plans": [
+        {
+          "id": "card",
+          "offer": "Anniversary Boost",
+          "offerText": "Help fund Final Stand 2027! You get Lab Access until the end of 2027, plus your own custom lab wargear. Come chat with us on Discord to get started!",
+          "perks": [
+            { "mark": "Lab Access", "title": "for All of 2027", "description": "Everything in Grimm's Lab until December 31, 2027: Overclocked Mode, wave selection, experimental wargear and every Supporter perk. One payment, nothing monthly." },
+            { "mark": "HD Remaster", "title": "Suite", "description": "Remaster the game's textures in 2K and 4K, on your own graphics card." },
+            { "mark": "Design", "title": "Your Own Lab Wargear", "description": "It only comes with this year's boost, and everyone can use it in Grimm's Lab." }
+          ],
+          "ad": "boost-2027",
+          "until": "boost",
+          "undatedTag": "On Sale for 30 Days",
+          "tag": "Yearly Offer Ends {date}",
+          "endedTag": "We'll be back for 2028!",
+          "name": "Anniversary Boost",
+          "priceOf": "boost",
+          "per": "once",
+          "pitch": "You're LOVING what you see in Final Stand, and you want The Last Stand fully realized as badly as we do! Help fund Final Stand 2027, and get Lab Access for the whole year, plus extras on top!",
+          "text": "Help fund Final Stand 2027! You get everything it has to offer until the end of 2027, plus your own custom lab wargear! Come chat with us on Discord to get started!",
+          "gift": { "text": "Help fund Final Stand 2027! Your friend gets everything it has to offer until the end of 2027, plus their own custom lab wargear! Come chat with us on Discord to get started!" }
+        }
+      ],
+      "title": "Grimm's Lab",
+      "text": "My testing playground! Everything in Supporter, plus whatever I'm still tinkering with.",
+      "warning": "Grimm's Lab is a testing playground, expect rough edges and the occasional crash.",
+      "background": "backdrop-lab.webp",
+      "perks": [
+        {
+          "mark": "Overclocked",
+          "title": "Mode",
+          "description": "Matches update 40 times a second instead of 10, so your orders land sooner.",
+          "previews": [
+            {
+              "title": "Orders land sooner",
+              "tag": "Shown 10x slower",
+              "text": "An order waits for the next update: up to 100 ms in the normal game, 25 ms here.",
+              "panel": "previews/overclocked-orders.svg",
+              "seconds": 8
+            },
+            {
+              "title": "Switch targets mid-burst",
+              "tag": "Real time",
+              "text": "Your bolters swing over at once instead of finishing the burst. Measured over 81 orders.",
+              "panel": "previews/overclocked-targets.svg",
+              "seconds": 8
+            }
+          ]
+        },
+        {
+          "mark": "HD Remaster",
+          "title": "Suite",
+          "description": "Remaster the game's textures in 2K and 4K, on your own graphics card.",
+          "tag": "Available on Discord",
+          "previews": [
+            {
+              "title": "4K Captain",
+              "text": "Made with the HD Remaster Suite, down to the scratches in the paint. Drag the line to compare.",
+              "before": "textures/captain-original.webp",
+              "after": "textures/captain-upres.webp"
+            },
+            {
+              "title": "Stone relief",
+              "text": "Carvings with an edge to them again.",
+              "before": "textures/relief-original.webp",
+              "after": "textures/relief-upres.webp"
+            },
+            {
+              "title": "Deff Dread",
+              "text": "Every rivet, dent and flake of paint.",
+              "before": "textures/dread-original.webp",
+              "after": "textures/dread-upres.webp"
+            },
+            {
+              "title": "Stone floor",
+              "text": "Slabs, cracks and joints of the Bloodied Colosseum.",
+              "before": "textures/floor-original.webp",
+              "after": "textures/floor-upres.webp"
+            },
+            {
+              "title": "Apothecary",
+              "text": "Clean lines on the armour, right up to the visor.",
+              "before": "textures/apothecary-original.webp",
+              "after": "textures/apothecary-upres.webp"
+            }
+          ]
+        },
+        {
+          "mark": "Progression",
+          "title": "Editing",
+          "description": "Tools to raise or lower your hero's levels, without having to earn them first.",
+          "previews": [
+            {
+              "title": "Progression editing",
+              "tag": "Coming soon",
+              "text": "Set your heroes' levels yourself.",
+              "panel": "previews/tools-save.webp"
+            }
+          ]
+        },
+        {
+          "mark": "Wave and Boss",
+          "title": "Selection",
+          "description": "Customize your matches, from the first wave to the last boss.",
+          "previews": [
+            {
+              "title": "Wave and boss selection",
+              "tag": "In supporter lobbies!",
+              "tagStyle": "supporter",
+              "text": "Choose the wave you start at, who attacks and who's waiting at the end.",
+              "panel": "previews/tools-match.webp"
+            }
+          ]
+        },
+        {
+          "mark": "Experimental",
+          "title": "Wargear",
+          "description": "Exclusive access to weapons and armour I'm still working on.",
+          "previews": [
+            {
+              "title": "Experimental wargear",
+              "tag": "Lab mode",
+              "text": "Try weapons and armour while I'm still testing them.",
+              "panel": "previews/tools-wargear.webp"
+            }
+          ]
+        },
+        {
+          "mark": "Improved",
+          "title": "Pathing",
+          "description": "Improvements to pathing for small characters, melee oriented builds and vehicles!",
+          "previews": [
+            {
+              "title": "Improved pathing",
+              "tag": "Coming soon",
+              "image": "previews/2025-meridian.webp"
+            }
+          ]
+        }
+      ]
+    }
   }
 }
