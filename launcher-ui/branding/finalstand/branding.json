@@ -188,7 +188,7 @@
               "mark": "Meridian Cult",
               "notes": ["0.5"],
               "date": "March",
-              "description": "Support a Genestealer Cult on Meridian. Unique level design and a brand new set of 10 unique waves.",
+              "description": "Support a Genestealer Cult on Meridian, with its own level design and 10 new waves.",
               "previews": [
                 { "title": "Version 0.5", "image": "previews/2025-meridian.webp" }
               ]
@@ -216,7 +216,7 @@
               "mark": "First Anniversary",
               "notes": ["ani"],
               "date": "December",
-              "description": "New wargear for every single hero.",
+              "description": "New wargear for every single hero, to celebrate one year of Final Stand.",
               "previews": [
                 { "title": "Anniversary Update", "image": "previews/2025-anniversary.webp" }
               ]
@@ -250,7 +250,7 @@
               "mark": "The Overlord",
               "notes": ["0.8"],
               "date": "November",
-              "description": "The Necron Overlord, completely reworked. He was one of the most neglected heroes in The Last Stand.",
+              "description": "The Necron Overlord, completely reworked. He was one of the most neglected heroes in the game.",
               "previews": [
                 { "title": "Version 0.8", "image": "previews/2026-overlord.webp" }
               ]
@@ -292,7 +292,7 @@
             },
             {
               "mark": "For Gork AND Mork",
-              "description": "Mekboy Rework and Warboss Public Releases",
+              "description": "The Mekboy gets a rework, and the Warboss is released to everyone.",
               "previews": [
                 { "title": "Mekboy", "tag": "Rework", "image": "previews/mekboy.webp" },
                 { "title": "Warboss", "tag": "Public release", "image": "previews/warboss.webp" }
@@ -300,7 +300,7 @@
             },
             {
               "mark": "Hive Tyrant Primal Evolution",
-              "description": "Hive Tyrant Rework",
+              "description": "The Mekboy isn't the only one: the Hive Tyrant is getting a rework too.",
               "previews": [
                 { "title": "Hive Tyrant", "tag": "Rework", "image": "previews/hive-tyrant.webp" }
               ]
@@ -325,7 +325,7 @@
         },
         {
           "year": "2028",
-          "locked": "This one is up to you! Come support us and make it possible!"
+          "locked": true
         }
       ]
     },
@@ -353,9 +353,9 @@
           "offer": "Anniversary Boost",
           "offerText": "Help fund Final Stand 2027! You get Lab Access until the end of 2027, plus your own custom lab wargear. Come chat with us on Discord to get started!",
           "perks": [
-            { "mark": "Lab Access", "title": "for All of 2027", "description": "Overclocked Mode, wave selection, experimental wargear and every Supporter perk until December 31, 2027. One payment, nothing monthly." },
-            { "mark": "Lifetime", "title": "Experiments Access", "description": "Tools like our 4K texture generators, for as long as we run it." },
-            { "mark": "Design", "title": "Your Own Lab Wargear", "description": "It only comes with this year's boost, and everyone can use it in Lab Mode." }
+            { "mark": "Lab Access", "title": "for All of 2027", "description": "Everything in Grimm's Lab until December 31, 2027: Overclocked Mode, wave selection, experimental wargear and every Supporter perk. One payment, nothing monthly." },
+            { "mark": "HD Remaster", "title": "Suite", "description": "Remaster the game's textures in 2K and 4K, on your own graphics card." },
+            { "mark": "Design", "title": "Your Own Lab Wargear", "description": "It only comes with this year's boost, and everyone can use it in Grimm's Lab." }
           ],
           "ad": "boost-2027",
           "until": "boost",
@@ -370,9 +370,9 @@
           "gift": { "text": "Help fund Final Stand 2027! Your friend gets everything it has to offer until the end of 2027, plus their own custom lab wargear! Come chat with us on Discord to get started!" }
         }
       ],
-      "title": "Grimm's Lab Experiments",
-      "text": "Everything in Supporter, plus the build where we push the game past its old limits.",
-      "warning": "All lab content is experimental. Expect rough edges and the occasional crash.",
+      "title": "Grimm's Lab",
+      "text": "My testing playground! Everything in Supporter, plus whatever I'm still tinkering with.",
+      "warning": "Grimm's Lab is Dev - Grimm's testing playground. Expect rough edges and the occasional crash.",
       "background": "backdrop-lab.webp",
       "perks": [
         {
@@ -397,13 +397,13 @@
           ]
         },
         {
-          "mark": "Lifetime",
-          "title": "Experiments Access",
-          "description": "Tools like our 4K texture generators, even after your year is over, for as long as we run it.",
+          "mark": "HD Remaster",
+          "title": "Suite",
+          "description": "Remaster the game's textures in 2K and 4K, on your own graphics card.",
           "previews": [
             {
               "title": "Captain",
-              "text": "Made with the 4K texture generators, down to the scratches in the paint. Drag the line to compare.",
+              "text": "Made with the HD Remaster Suite, down to the scratches in the paint. Drag the line to compare.",
               "before": "textures/captain-original.webp",
               "after": "textures/captain-upres.webp"
             },
@@ -435,11 +435,11 @@
         },
         {
           "mark": "Progression",
-          "title": "Editor",
-          "description": "Tools to modify your hero's levels.",
+          "title": "Editing",
+          "description": "Tools to raise or lower your hero's levels, without having to earn them first.",
           "previews": [
             {
-              "title": "Progression editor",
+              "title": "Progression editing",
               "tag": "Coming soon",
               "text": "Set your heroes' levels yourself.",
               "panel": "previews/tools-save.webp"
@@ -461,11 +461,11 @@
         {
           "mark": "Experimental",
           "title": "Wargear",
-          "description": "Exclusive access to weapons and armour we're still working on.",
+          "description": "Exclusive access to weapons and armour I'm still working on.",
           "previews": [
             {
               "title": "Experimental wargear",
-              "text": "Try weapons and armour while we're still testing them.",
+              "text": "Try weapons and armour while I'm still testing them.",
               "panel": "previews/tools-wargear.webp"
             }
           ]
