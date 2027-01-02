@@ -51,7 +51,7 @@
           {
             "title": "Warp Herald",
             "tag": "Playable Concept coming soon",
-            "text": "Straight out of the warp. The model is still being made, so here's the portrait.",
+            "text": "A faithful recreation of the Sorcerer from the original Last Stand.",
             "image": "previews/warp-herald.webp",
             "icon": "hero-warp-herald.webp"
           }
@@ -314,7 +314,7 @@
               ]
             },
             {
-              "mark": "Community Voted Maps and Hero Concepts",
+              "mark": "Community Voted Maps and Heroes",
               "description": "Currently being discussed. See Discord for more details on who and where is to come, and cast your vote!",
               "previews": [
                 { "title": "Maps", "image": "previews/da-orkz-station.webp" },
