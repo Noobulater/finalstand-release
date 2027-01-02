@@ -29,7 +29,7 @@
           {
             "title": "Warboss",
             "tag": "Alpha testing, disables experience gain",
-            "text": "Armour from four ork clans, a Snazzy Shootah and a mob of Nobz to lead.",
+            "text": "Da Big Boss Knowz Best! Our first hero able to COMMAND his massive mob of boyz to Krump any git who crosses his path!",
             "image": "previews/warboss.webp",
             "icon": "hero-warboss.webp",
             "ready": true
@@ -44,7 +44,7 @@
           {
             "title": "Sister Elena",
             "tag": "Playable Concept coming soon",
-            "text": "Power sword in one hand, plasma pistol in the other.",
+            "text": "Wield Faith and Fervor to cut down the foes of mankind!",
             "image": "previews/sister-elena.webp",
             "icon": "hero-sister-elena.webp"
           },
@@ -286,7 +286,7 @@
               "mark": "Two Sisters",
               "description": "Sister Elena reunites with her eldest Sister, who has given herself over to a particular Chaos god...",
               "previews": [
-                { "title": "Sister Elena", "image": "previews/sister-elena.webp" },
+                { "title": "Sister Elena", "tag": "Original artwork by Grimm", "tagStyle": "grey", "image": "previews/sister-elena.webp" },
                 { "title": "The eldest Sister", "image": "previews/eldest-sister.webp" }
               ]
             },
@@ -325,7 +325,7 @@
         },
         {
           "year": "2028",
-          "locked": true
+          "locked": "This one is up to you! Come support us and make it possible!"
         }
       ]
     },
@@ -372,7 +372,7 @@
       ],
       "title": "Grimm's Lab",
       "text": "My testing playground! Everything in Supporter, plus whatever I'm still tinkering with.",
-      "warning": "Grimm's Lab is Dev - Grimm's testing playground. Expect rough edges and the occasional crash.",
+      "warning": "Grimm's Lab is a testing playground, expect rough edges and the occasional crash.",
       "background": "backdrop-lab.webp",
       "perks": [
         {
@@ -400,9 +400,10 @@
           "mark": "HD Remaster",
           "title": "Suite",
           "description": "Remaster the game's textures in 2K and 4K, on your own graphics card.",
+          "tag": "Available on Discord",
           "previews": [
             {
-              "title": "Captain",
+              "title": "4K Captain",
               "text": "Made with the HD Remaster Suite, down to the scratches in the paint. Drag the line to compare.",
               "before": "textures/captain-original.webp",
               "after": "textures/captain-upres.webp"
@@ -453,6 +454,8 @@
           "previews": [
             {
               "title": "Wave and boss selection",
+              "tag": "In supporter lobbies!",
+              "tagStyle": "supporter",
               "text": "Choose the wave you start at, who attacks and who's waiting at the end.",
               "panel": "previews/tools-match.webp"
             }
@@ -465,8 +468,21 @@
           "previews": [
             {
               "title": "Experimental wargear",
+              "tag": "Lab mode",
               "text": "Try weapons and armour while I'm still testing them.",
               "panel": "previews/tools-wargear.webp"
+            }
+          ]
+        },
+        {
+          "mark": "Improved",
+          "title": "Pathing",
+          "description": "Improvements to pathing for small characters, melee oriented builds and vehicles!",
+          "previews": [
+            {
+              "title": "Improved pathing",
+              "tag": "Coming soon",
+              "image": "previews/2025-meridian.webp"
             }
           ]
         }
